@@ -2645,11 +2645,12 @@ async function storePiece(rec, blob) {
   try {
     var root = await navigator.storage.getDirectory();
     var dir = await root.getDirectoryHandle("musicremover-v1", { create: true });
-    var fh = await dir.getFileHandle("vokal-" + pad2(rec.n) + ".wav", { create: true });
+    var opfsName = "vokal-" + pad2(rec.n) + ".wav";
+    var fh = await dir.getFileHandle(opfsName, { create: true });
     var w = await fh.createWritable();
     await w.write(blob);
     await w.close();
-    rec.handle = fh; rec.opfs = true; rec.storage = "OPFS";
+    rec.handle = fh; rec.opfs = true; rec.opfsName = opfsName; rec.storage = "OPFS";
     return;
   } catch (opfsError) {
     try {
@@ -2674,18 +2675,19 @@ async function storePiece(rec, blob) {
    jendela dikumpulkan lalu disimpan lewat jalur lama (IndexedDB / memori). Byte WAV identik. */
 async function beginPiece(n, len) {
   var hdr = wavHeader(len, SR);
-  var sink = { n: n, len: len, w: null, fh: null, parts: null, written: 0 };
+  var sink = { n: n, len: len, w: null, fh: null, opfsName: "", parts: null, written: 0 };
   var w = null;
   try {
     var root = await navigator.storage.getDirectory();
     var dir = await root.getDirectoryHandle("musicremover-v1", { create: true });
-    var fh = await dir.getFileHandle("vokal-" + pad2(n) + ".wav", { create: true });
+    var opfsName = "vokal-" + pad2(n) + ".wav";
+    var fh = await dir.getFileHandle(opfsName, { create: true });
     w = await fh.createWritable();
     await w.write(hdr);
-    sink.w = w; sink.fh = fh;
+    sink.w = w; sink.fh = fh; sink.opfsName = opfsName;
   } catch (e) {
     if (w) { try { await w.abort(); } catch (e2) {} }
-    sink.w = null; sink.fh = null; sink.parts = [hdr];
+    sink.w = null; sink.fh = null; sink.opfsName = ""; sink.parts = [hdr];
   }
   return sink;
 }
@@ -2706,7 +2708,7 @@ async function finishPiece(sink, rec) {
     await sink.w.close();
     sink.w = null;
     rec.bytes = 44 + sink.len * 4;
-    rec.opfs = true; rec.storage = "OPFS"; rec.blob = null; rec.handle = sink.fh; rec.dbKey = null;
+    rec.opfs = true; rec.opfsName = sink.opfsName || ("vokal-" + pad2(sink.n) + ".wav"); rec.storage = "OPFS"; rec.blob = null; rec.handle = sink.fh; rec.dbKey = null;
   } else {
     var blob = new Blob(sink.parts, { type: "audio/wav" });
     sink.parts = null;
@@ -2927,10 +2929,49 @@ function downloadBlob(blob, name) {
   a.remove();
   entry.timer = setTimeout(function () { revokeTrackedDownload(entry); }, ttlMs);
 }
+var swOpfsStreamReady = false, swOpfsStreamCtrl = null, swOpfsStreamProbe = null;
+function probeSwOpfsStream() {
+  var sw = navigator.serviceWorker;
+  var ctrl = sw && sw.controller ? sw.controller : null;
+  if (!ctrl) {
+    swOpfsStreamReady = false;
+    swOpfsStreamCtrl = null;
+    swOpfsStreamProbe = null;
+    return Promise.resolve(false);
+  }
+  if (swOpfsStreamCtrl === ctrl && swOpfsStreamProbe) return swOpfsStreamProbe;
+  swOpfsStreamCtrl = ctrl;
+  swOpfsStreamReady = false;
+  swOpfsStreamProbe = fetch("opfs-stream/__ping__", { cache: "no-store" }).then(function (res) {
+    var ok = !!(res && res.headers && res.headers.get("X-MR-OPFS-Stream") === "1");
+    if (swOpfsStreamCtrl === ctrl) swOpfsStreamReady = ok;
+    return ok;
+  }).catch(function () {
+    if (swOpfsStreamCtrl === ctrl) swOpfsStreamReady = false;
+    return false;
+  });
+  return swOpfsStreamProbe;
+}
+if (navigator.serviceWorker) {
+  probeSwOpfsStream();
+  try { navigator.serviceWorker.addEventListener("controllerchange", function () { probeSwOpfsStream(); }); } catch (e) {}
+}
+function opfsStreamUrlFor(rec) {
+  if (!swOpfsStreamReady || !rec || !rec.opfs) return "";
+  var name = rec.opfsName || (rec.n ? ("vokal-" + pad2(rec.n) + ".wav") : "");
+  if (!/^vokal-\d{2,4}\.wav$/.test(name)) return "";
+  return "opfs-stream/" + name + "?u=" + encodeURIComponent(String(rec.uid || rec.n || 0));
+}
+function revokeAudioUrl() {
+  if (audioUrl && /^blob:/i.test(audioUrl)) {
+    try { URL.revokeObjectURL(audioUrl); } catch (e) {}
+  }
+  audioUrl = "";
+}
 async function playableBlob(rec) {
   var blob = await blobOf(rec);
-  /* Salin OPFS ke ArrayBuffer agar <audio> Safari iOS tidak macet pada File/Blob OPFS mentah.
-     Batas 64 MB di mobile mencakup ~6 menit WAV stereo 44,1 kHz (hanya 1 audioUrl aktif). */
+  /* Fallback bila Service Worker OPFS streaming belum aktif (mis. mode ?nocoi=1).
+     Salin OPFS ke ArrayBuffer untuk ukuran wajar agar <audio> Safari tidak macet. */
   var copyLimit = IS_MOBILE ? (64 * 1024 * 1024) : (128 * 1024 * 1024);
   if (rec && rec.opfs && blob.size > 0 && blob.size <= copyLimit) {
     try {
@@ -2956,10 +2997,16 @@ async function playRec(rec) {
     var pv = null, va = $("vviewAudio");
     if (pv && !pv.paused) { try { pv.pause(); } catch (e) {} }
     if (va && !va.paused) { try { va.pause(); } catch (e) {} }
-    var blob = await playableBlob(rec);
-    if (myToken !== playRecToken) return;
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    audioUrl = URL.createObjectURL(blob);
+    var streamUrl = opfsStreamUrlFor(rec);
+    if (streamUrl) {
+      revokeAudioUrl();
+      audioUrl = streamUrl;
+    } else {
+      var blob = await playableBlob(rec);
+      if (myToken !== playRecToken) return;
+      revokeAudioUrl();
+      audioUrl = URL.createObjectURL(blob);
+    }
     a.src = audioUrl;
     a.load();
     await a.play();
@@ -6228,20 +6275,57 @@ function seekWhenReady(t, play, token, alreadyStartedPlay) {
   if (player.readyState >= 1) go();
   else player.addEventListener("loadedmetadata", go, { once: true });
 }
+var abVocalFallbackHandler = null;
+function clearAbVocalFallback() {
+  if (abVocalFallbackHandler) { player.removeEventListener("error", abVocalFallbackHandler); abVocalFallbackHandler = null; }
+}
+function attachVocalStreamFallback(rec, token, offsetSec, shouldPlay) {
+  clearAbVocalFallback();
+  abVocalFallbackHandler = async function () {
+    abVocalFallbackHandler = null;
+    if (token !== abSwitchToken || abMode !== "vocal") return;
+    swOpfsStreamReady = false;
+    try {
+      var blob = await playableBlob(rec);
+      if (token !== abSwitchToken || abMode !== "vocal") return;
+      revokeAudioUrl();
+      audioUrl = URL.createObjectURL(blob);
+      abVocalRec = rec;
+      player.src = audioUrl;
+      player.load();
+      seekWhenReady(offsetSec, shouldPlay, token, false);
+    } catch (e) {
+      if (token === abSwitchToken) setErr(e);
+    }
+  };
+  player.addEventListener("error", abVocalFallbackHandler, { once: true });
+}
 async function preloadVocalPlayer(rec) {
   if (!rec || !abAvailable()) return;
   if (player.getAttribute("src") && !player.paused) return;
   var token = ++abSwitchToken;
   try {
     var idx = pieces.indexOf(rec);
-    var blob = await playableBlob(rec);
-    if (token !== abSwitchToken || pieces.indexOf(rec) < 0) return;
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    audioUrl = URL.createObjectURL(blob);
+    if (!swOpfsStreamReady && navigator.serviceWorker && navigator.serviceWorker.controller) {
+      await probeSwOpfsStream();
+      if (token !== abSwitchToken || pieces.indexOf(rec) < 0) return;
+    }
+    var streamUrl = opfsStreamUrlFor(rec);
+    if (streamUrl) {
+      revokeAudioUrl();
+      audioUrl = streamUrl;
+    } else {
+      var blob = await playableBlob(rec);
+      if (token !== abSwitchToken || pieces.indexOf(rec) < 0) return;
+      revokeAudioUrl();
+      audioUrl = URL.createObjectURL(blob);
+    }
     abVocalRec = rec;
     curRecIdx = idx >= 0 ? idx : 0;
     abMode = "vocal";
     clearAbOrigErr();
+    clearAbVocalFallback();
+    if (streamUrl) attachVocalStreamFallback(rec, token, 0, false);
     player.src = audioUrl;
     player.load();
     applyRate();
@@ -6280,6 +6364,7 @@ async function abSwitch(to) {
     var abs = player.getAttribute("src") ? currentAbs() : 0;
     var wasPlaying = !player.paused || !player.getAttribute("src");
     clearAbOrigErr();
+    clearAbVocalFallback();
     player.pause();
     if (to === "orig") {
       abMode = "orig";
@@ -6295,18 +6380,29 @@ async function abSwitch(to) {
     } else {
       var loc = VPC.locatePiece(pieces, abs), rec = pieces[loc.index];
       curRecIdx = loc.index; abMode = "vocal";
-      var hasCachedUrl = (abVocalRec === rec && !!audioUrl);
-      if (!hasCachedUrl) {
+      var streamUrl = opfsStreamUrlFor(rec);
+      var readySync = false;
+      if (streamUrl) {
+        if (audioUrl !== streamUrl) {
+          revokeAudioUrl();
+          audioUrl = streamUrl;
+        }
+        abVocalRec = rec;
+        readySync = true;
+        attachVocalStreamFallback(rec, token, loc.offset, wasPlaying);
+      } else if (abVocalRec === rec && audioUrl) {
+        readySync = true;
+      } else {
         if ($("abNote")) $("abNote").textContent = "Menyiapkan audio hasil vokal…";
         var blob = await playableBlob(rec);
         if (token !== abSwitchToken) return;
-        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        revokeAudioUrl();
         audioUrl = URL.createObjectURL(blob);
         abVocalRec = rec;
       }
       player.src = audioUrl;
       player.load();
-      var startedVocal = (wasPlaying && hasCachedUrl) ? startPlaySync(token) : false;
+      var startedVocal = (wasPlaying && readySync) ? startPlaySync(token) : false;
       seekWhenReady(loc.offset, wasPlaying, token, startedVocal);
     }
     setErr(null);

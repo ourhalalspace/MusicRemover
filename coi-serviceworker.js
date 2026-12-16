@@ -139,9 +139,99 @@ async function handle(request, cacheFirst, skipSwCache) {
   }
 }
 
+var OPFS_DIR = "musicremover-v1";
+var OPFS_STREAM_CHUNK = 2 * 1024 * 1024;
+
+function parseOpfsStreamName(pathname) {
+  try {
+    var prefix = new URL("opfs-stream/", self.registration.scope).pathname;
+    if (pathname.indexOf(prefix) !== 0) return null;
+    var name = pathname.slice(prefix.length);
+    if (name === "__ping__") return "__ping__";
+    if (/^vokal-\d{2,4}\.wav$/.test(name)) return name;
+    return null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function parseByteRange(rangeHeader, total) {
+  if (!rangeHeader || !(total > 0)) return null;
+  var m = /^bytes=(\d*)-(\d*)$/i.exec(String(rangeHeader).trim());
+  if (!m) return { invalid: true };
+  var start, end;
+  if (m[1] === "" && m[2] === "") return { invalid: true };
+  if (m[1] === "") {
+    var suffix = parseInt(m[2], 10);
+    if (!(suffix > 0)) return { invalid: true };
+    start = Math.max(0, total - suffix);
+    end = total - 1;
+  } else {
+    start = parseInt(m[1], 10);
+    end = m[2] === "" ? (total - 1) : parseInt(m[2], 10);
+    if (!isFinite(start) || !isFinite(end) || start < 0 || start >= total || end < start) {
+      return { invalid: true };
+    }
+    if (end >= total) end = total - 1;
+  }
+  if (end - start + 1 > OPFS_STREAM_CHUNK) {
+    end = Math.min(total - 1, start + OPFS_STREAM_CHUNK - 1);
+  }
+  return { start: start, end: end };
+}
+
+async function handleOpfsStream(request, name) {
+  var baseHeaders = {
+    "Cache-Control": "no-store",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-MR-OPFS-Stream": "1"
+  };
+  if (name === "__ping__") {
+    return new Response(null, { status: 204, headers: baseHeaders });
+  }
+  try {
+    if (!self.navigator || !self.navigator.storage || typeof self.navigator.storage.getDirectory !== "function") {
+      return new Response("OPFS unavailable", { status: 404, headers: baseHeaders });
+    }
+    var root = await self.navigator.storage.getDirectory();
+    var dir = await root.getDirectoryHandle(OPFS_DIR, { create: false });
+    var fh = await dir.getFileHandle(name, { create: false });
+    var file = await fh.getFile();
+    var total = file.size;
+    if (!(total > 0)) {
+      return new Response("Empty audio", { status: 404, headers: baseHeaders });
+    }
+    var mediaHeaders = Object.assign({
+      "Content-Type": "audio/wav",
+      "Accept-Ranges": "bytes"
+    }, baseHeaders);
+    if (request.method === "HEAD") {
+      mediaHeaders["Content-Length"] = String(total);
+      return new Response(null, { status: 200, headers: mediaHeaders });
+    }
+    var rangeHeader = request.headers ? request.headers.get("range") : null;
+    if (rangeHeader) {
+      var r = parseByteRange(rangeHeader, total);
+      if (!r || r.invalid) {
+        mediaHeaders["Content-Range"] = "bytes */" + total;
+        return new Response(null, { status: 416, headers: mediaHeaders });
+      }
+      var sliceBuf = await file.slice(r.start, r.end + 1).arrayBuffer();
+      mediaHeaders["Content-Range"] = "bytes " + r.start + "-" + (r.start + sliceBuf.byteLength - 1) + "/" + total;
+      mediaHeaders["Content-Length"] = String(sliceBuf.byteLength);
+      return new Response(sliceBuf, { status: 206, headers: mediaHeaders });
+    }
+    mediaHeaders["Content-Length"] = String(total);
+    var body = typeof file.stream === "function" ? file.stream() : file;
+    return new Response(body, { status: 200, headers: mediaHeaders });
+  } catch (error) {
+    return new Response("Not found", { status: 404, headers: baseHeaders });
+  }
+}
+
 self.addEventListener("fetch", function (event) {
   var request = event.request;
-  if (request.method !== "GET") return;
+  if (request.method !== "GET" && request.method !== "HEAD") return;
   if (request.cache === "only-if-cached" && request.mode !== "same-origin") return;
 
   var url;
@@ -152,6 +242,14 @@ self.addEventListener("fetch", function (event) {
   }
 
   if (url.origin !== self.location.origin) return;
+
+  var opfsName = parseOpfsStreamName(url.pathname);
+  if (opfsName) {
+    event.respondWith(handleOpfsStream(request, opfsName));
+    return;
+  }
+
+  if (request.method !== "GET") return;
 
   var iconFile = isIconPath(url.pathname);
   if (!iconFile && (request.destination === "video" || request.destination === "audio" || request.destination === "image")) return;
