@@ -1,3 +1,6 @@
+@layer base, components, theme, overrides;
+
+@layer components {
 /* ==========================================================================
    Music Remover v1.0.0 — Editorial Cream / Beige Multimedia Studio Design System
    ========================================================================== */
@@ -1452,4 +1455,6 @@ select, select option {
 .lib-title,
 .selected-file-name {
   overflow-wrap: anywhere;
+}
+
 }

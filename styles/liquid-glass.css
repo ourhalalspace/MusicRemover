@@ -1,3 +1,6 @@
+@layer base, components, theme, overrides;
+
+@layer overrides {
 /* ==========================================================================
    Music Remover v1.0.0 — Liquid Glass Spatial (iOS 26 Polish)
    True Optical Glass · Specular Rims · Circular Orbs · Unified Floating Dock
@@ -278,18 +281,18 @@ button:active:not(:disabled),
 /* Geometric Brand Voice & iOS Squircle Logo */
 .studio-brand-name,
 .brand-copy h1 {
-  font-family: var(--font-sans) !important;
-  font-style: normal !important;
-  font-weight: 760 !important;
-  letter-spacing: -0.03em !important;
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-weight: 760;
+  letter-spacing: -0.03em;
 }
 .studio-logo,
 .brand-mark {
-  background: var(--glass-logo-grad) !important;
-  color: #ffffff !important;
-  border-radius: 12px !important;
+  background: var(--glass-logo-grad);
+  color: #ffffff;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.36);
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.52), 0 6px 18px rgba(0, 113, 227, 0.34) !important;
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.52), 0 6px 18px rgba(0, 113, 227, 0.34);
 }
 
 /* Optical Liquid Glass Cards & Panels */
@@ -303,62 +306,62 @@ button:active:not(:disabled),
 .gallery-panel,
 .download-manager,
 .preview-panel {
-  background: var(--surface) !important;
+  background: var(--surface);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 24px !important;
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
   box-shadow:
     inset 0 1px 0.5px var(--glass-rim),
     inset 0 -1px 0 var(--glass-bottom-refract),
-    var(--glass-shadow) !important;
+    var(--glass-shadow);
 }
 .studio-sidebar {
-  background: var(--nav-bg) !important;
+  background: var(--nav-bg);
   -webkit-backdrop-filter: var(--glass-blur-heavy);
   backdrop-filter: var(--glass-blur-heavy);
-  border-right: 1px solid var(--glass-border) !important;
+  border-right: 1px solid var(--glass-border);
   box-shadow: inset -1px 0 0 var(--glass-rim-soft);
 }
 .studio-topbar {
-  background: var(--nav-bg) !important;
+  background: var(--nav-bg);
   -webkit-backdrop-filter: var(--glass-blur-heavy);
   backdrop-filter: var(--glass-blur-heavy);
-  border-bottom: 1px solid var(--glass-border) !important;
-  box-shadow: inset 0 -1px 0 var(--glass-rim-soft) !important;
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: inset 0 -1px 0 var(--glass-rim-soft);
 }
 
 /* iOS 26 Circular Glass Orb Buttons in Topbar (Studio) */
 .topbar-icon-btn,
 .icon-button {
-  background: var(--surface) !important;
+  background: var(--surface);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 9999px !important;
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
   box-shadow:
     inset 0 1px 0.5px var(--glass-rim),
     inset 0 -1px 0 var(--glass-bottom-refract),
-    0 3px 10px var(--shadow-1) !important;
+    0 3px 10px var(--shadow-1);
 }
 .studio-topbar-right {
-  gap: 8px !important;
+  gap: 8px;
 }
 @media (max-width: 959px) {
   .topbar-icon-btn {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-    padding: 0 !important;
-    justify-content: center !important;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
   }
   .icon-button:not(.small) {
-    width: 42px !important;
-    height: 42px !important;
-    min-width: 42px !important;
-    min-height: 42px !important;
-    padding: 0 !important;
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    min-height: 42px;
+    padding: 0;
   }
 }
 
@@ -367,12 +370,12 @@ button.primary,
 button.ab-main,
 .filebtn,
 .primary-button {
-  background: var(--glass-btn-grad) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  border-radius: 9999px !important;
-  box-shadow: var(--glass-btn-shadow) !important;
-  font-weight: 680 !important;
+  background: var(--glass-btn-grad);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+  box-shadow: var(--glass-btn-shadow);
+  font-weight: 680;
   letter-spacing: -0.01em;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -380,27 +383,27 @@ button.ab-main,
   button.ab-main:hover:not(:disabled),
   .filebtn:hover,
   .primary-button:hover:not(:disabled) {
-    background: var(--glass-btn-grad-hover) !important;
+    background: var(--glass-btn-grad-hover);
     transform: translateY(-1px);
   }
 }
 button.primary:disabled,
 .primary-button:disabled {
-  background: var(--disabled-bg) !important;
-  color: var(--disabled-ink) !important;
-  border-color: var(--line) !important;
-  box-shadow: none !important;
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  border-color: var(--line);
+  box-shadow: none;
 }
 
 /* Ghost & Secondary Glass Pills */
 button.ghost,
 .secondary-button {
-  background: var(--surface) !important;
+  background: var(--surface);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 14px !important;
-  box-shadow: inset 0 1px 0 var(--glass-rim-soft), 0 2px 6px var(--shadow-1) !important;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--glass-rim-soft), 0 2px 6px var(--shadow-1);
 }
 
 /* Clean iOS 26 Segmented Controls (Zero Double-Boxed Blue Borders) */
@@ -408,93 +411,93 @@ button.ghost,
 .thread-seg,
 .mode-tabs,
 .lib-view-toggle {
-  background: var(--glass-track) !important;
+  background: var(--glass-track);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid var(--line) !important;
-  border-radius: 9999px !important;
-  padding: 4px !important;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  padding: 4px;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 .studio-subtabs button,
 .thread-seg button,
 .mode-tab,
 .lib-view-toggle button {
-  border-radius: 9999px !important;
-  border: 1px solid transparent !important;
-  background: transparent !important;
-  color: var(--muted) !important;
-  font-weight: 620 !important;
-  box-shadow: none !important;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 620;
+  box-shadow: none;
 }
 .studio-subtabs button[aria-selected="true"],
 .thread-seg button[aria-pressed="true"],
 .mode-tab.active,
 .lib-view-toggle button[aria-pressed="true"] {
-  background: var(--glass-thumb) !important;
-  color: var(--ink) !important;
-  border-color: var(--glass-border) !important;
-  box-shadow: var(--glass-thumb-shadow) !important;
-  font-weight: 700 !important;
+  background: var(--glass-thumb);
+  color: var(--ink);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-thumb-shadow);
+  font-weight: 700;
 }
 
 /* Flatten Nested Source Tabs inside #sourceCard (Clean Underline Tab Strip) */
 .src-tabs {
-  background: transparent !important;
-  border: 0 !important;
-  border-bottom: 1px solid var(--line) !important;
-  border-radius: 0 !important;
-  padding: 0 0 6px !important;
-  gap: 4px !important;
-  box-shadow: none !important;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0 0 6px;
+  gap: 4px;
+  box-shadow: none;
 }
 button.src-tab {
   position: relative;
-  border-radius: 9999px !important;
-  background: transparent !important;
-  color: var(--muted) !important;
-  border: 1px solid transparent !important;
-  font-weight: 620 !important;
-  box-shadow: none !important;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  font-weight: 620;
+  box-shadow: none;
 }
 button.src-tab[aria-selected="true"] {
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
-  border-color: transparent !important;
-  font-weight: 720 !important;
-  box-shadow: inset 0 1px 0 var(--glass-rim-soft) !important;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+  font-weight: 720;
+  box-shadow: inset 0 1px 0 var(--glass-rim-soft);
 }
 
 /* Luminous Glass Dropzone Well (replaces dashed web-form border) */
 .dropzone {
-  background: linear-gradient(180deg, rgba(0, 113, 227, 0.07) 0%, rgba(255, 255, 255, 0.24) 100%) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-style: solid !important;
-  border-radius: 20px !important;
-  padding: 20px 16px !important;
-  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px rgba(0, 113, 227, 0.14) !important;
+  background: linear-gradient(180deg, rgba(0, 113, 227, 0.07) 0%, rgba(255, 255, 255, 0.24) 100%);
+  border: 1px solid var(--glass-border);
+  border-style: solid;
+  border-radius: 20px;
+  padding: 20px 16px;
+  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px rgba(0, 113, 227, 0.14);
 }
 :root[data-theme="dark"] .dropzone {
-  background: linear-gradient(180deg, rgba(10, 132, 255, 0.12) 0%, rgba(15, 23, 42, 0.28) 100%) !important;
+  background: linear-gradient(180deg, rgba(10, 132, 255, 0.12) 0%, rgba(15, 23, 42, 0.28) 100%);
 }
 
 /* Single-Line Mono Format Strip */
 .fmt-strip {
-  gap: 0 !important;
-  row-gap: 2px !important;
+  gap: 0;
+  row-gap: 2px;
   margin-top: 4px;
 }
 .fmt-strip span,
 .fmt-chip {
-  background: transparent !important;
-  border: 0 !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  font-family: var(--font-mono) !important;
-  font-size: 0.7rem !important;
-  font-weight: 560 !important;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 560;
   letter-spacing: 0.04em;
-  color: var(--muted) !important;
+  color: var(--muted);
 }
 .fmt-strip > *:not(:last-child)::after {
   content: " · ";
@@ -507,33 +510,33 @@ button.src-tab[aria-selected="true"] {
 .lib-storage-card,
 .lib-toolbar,
 .lib-items {
-  min-width: 0 !important;
-  max-width: 100% !important;
-  box-sizing: border-box !important;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .lib-storage-actions {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-  width: 100% !important;
-  min-width: 0 !important;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 .lib-storage-actions button.ghost {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  gap: 8px !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  min-height: 48px !important;
-  padding: 9px 11px !important;
-  text-align: left !important;
-  white-space: normal !important;
-  overflow-wrap: anywhere !important;
-  font-size: 0.78rem !important;
-  line-height: 1.22 !important;
-  border-radius: 15px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 9px 11px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+  line-height: 1.22;
+  border-radius: 15px;
 }
 .lib-btn-icon {
   width: 16px;
@@ -544,20 +547,20 @@ button.src-tab[aria-selected="true"] {
 
 /* Library Single-Row Scrollable Filter Rail with Smooth Edge Fade */
 .lib-toolbar {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 10px !important;
-  flex-wrap: nowrap !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
 }
 .lib-filters {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  gap: 6px !important;
-  padding: 2px 18px 4px 0 !important;
+  gap: 6px;
+  padding: 2px 18px 4px 0;
   flex: 1 1 auto;
   min-width: 0;
   -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
@@ -567,214 +570,178 @@ button.src-tab[aria-selected="true"] {
   display: none;
 }
 .lib-filter-btn {
-  flex: 0 0 auto !important;
-  white-space: nowrap !important;
-  border-radius: 9999px !important;
-  background: var(--surface) !important;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-radius: 9999px;
+  background: var(--surface);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: inset 0 1px 0 var(--glass-rim-soft) !important;
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-rim-soft);
 }
 .lib-filter-btn[aria-pressed="true"] {
-  background: var(--glass-btn-grad) !important;
-  border-color: rgba(255, 255, 255, 0.25) !important;
-  color: #ffffff !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 4px 12px rgba(0, 113, 227, 0.25) !important;
+  background: var(--glass-btn-grad);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 4px 12px rgba(0, 113, 227, 0.25);
 }
 .lib-view-toggle {
-  flex: 0 0 auto !important;
+  flex: 0 0 auto;
 }
 .lib-empty {
-  border-style: solid !important;
-  border-color: var(--glass-border) !important;
-  background: var(--surface) !important;
+  border-style: solid;
+  border-color: var(--glass-border);
+  background: var(--surface);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  border-radius: 20px !important;
+  border-radius: 20px;
 }
 
 /* Luminous Dark Spatial Waveform Stage */
 .waveform-deck-head {
-  background: transparent !important;
-  border-bottom: 1px solid var(--line) !important;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
 }
 .waveform-deck-time {
-  font-family: var(--font-mono) !important;
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
-  border: 1px solid transparent !important;
-  border-radius: 9999px !important;
-  padding: 3px 10px !important;
+  font-family: var(--font-mono);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  padding: 3px 10px;
 }
 .waveform-stage {
   background:
     radial-gradient(ellipse 70% 120% at 50% 50%, rgba(10, 132, 255, 0.18), transparent 72%),
-    var(--monitor-bg) !important;
-  border: 1px solid var(--monitor-line) !important;
-  border-radius: 16px !important;
-  color: #cbd5e1 !important;
+    var(--monitor-bg);
+  border: 1px solid var(--monitor-line);
+  border-radius: 16px;
+  color: #cbd5e1;
 }
 
 /* Sidebar Active Nav Pill (Desktop) */
 .app-nav a.nav-tab.is-active,
 button.nav-tab.is-active {
-  background: var(--glass-thumb) !important;
-  border-color: var(--glass-border) !important;
-  color: var(--accent) !important;
-  box-shadow: var(--glass-thumb-shadow) !important;
+  background: var(--glass-thumb);
+  border-color: var(--glass-border);
+  color: var(--accent);
+  box-shadow: var(--glass-thumb-shadow);
 }
 
-/* Desktop Top Capsule Nav */
-.vp-site-nav {
-  background: var(--nav-bg) !important;
-  -webkit-backdrop-filter: var(--glass-blur-heavy);
-  backdrop-filter: var(--glass-blur-heavy);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 9999px !important;
-  padding: 4px !important;
-  box-shadow: inset 0 1px 0.5px var(--glass-rim), var(--glass-shadow) !important;
-}
-.vp-nav-item {
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 6px !important;
-  border-radius: 9999px !important;
-  border: 1px solid transparent !important;
-}
-.vp-nav-item svg {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 17px;
-}
-.vp-site-current {
-  background: var(--glass-thumb) !important;
-  color: var(--accent) !important;
-  border-color: var(--glass-border) !important;
-  box-shadow: var(--glass-thumb-shadow) !important;
-}
-.vp-site-current::after {
-  display: none !important;
-}
 
 /* ==========================================================================
    Unified iOS 26 Floating Liquid Glass Bottom Dock (Studio & Library)
    ========================================================================== */
 @media (max-width: 959px) {
   .studio-topbar {
-    padding: max(8px, env(safe-area-inset-top)) 14px 8px !important;
+    padding: max(8px, env(safe-area-inset-top)) 14px 8px;
   }
 
   /* Studio/Library Floating Liquid Glass Mobile Tabbar (2-Tab Capsule) */
-  .mobile-tabbar,
-  .vp-site-nav {
-    position: fixed !important;
-    top: auto !important;
-    left: 16px !important;
-    right: 16px !important;
-    bottom: max(10px, env(safe-area-inset-bottom)) !important;
-    z-index: var(--z-mobile-nav, 55) !important;
-    margin: 0 !important;
-    height: 62px !important;
-    padding: 5px !important;
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 4px !important;
-    border-radius: 9999px !important;
-    border: 1px solid var(--glass-border) !important;
-    background: var(--nav-bg) !important;
-    -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
-    backdrop-filter: var(--glass-blur-heavy) !important;
+  .mobile-tabbar {
+    position: fixed;
+    top: auto;
+    left: 16px;
+    right: 16px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: var(--z-mobile-nav, 55);
+    margin: 0;
+    height: 62px;
+    padding: 5px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    border-radius: 9999px;
+    border: 1px solid var(--glass-border);
+    background: var(--nav-bg);
+    -webkit-backdrop-filter: var(--glass-blur-heavy);
+    backdrop-filter: var(--glass-blur-heavy);
     box-shadow:
       inset 0 1px 0.5px var(--glass-rim),
       inset 0 -1px 0 var(--glass-bottom-refract),
-      var(--glass-dock-shadow) !important;
+      var(--glass-dock-shadow);
   }
   .mobile-tabbar a,
-  .mobile-tabbar button,
-  .vp-site-nav .vp-nav-item {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 2px !important;
-    min-height: 50px !important;
-    padding: 4px 6px !important;
-    border-radius: 9999px !important;
-    border: 1px solid transparent !important;
-    font-size: 0.7rem !important;
-    font-weight: 640 !important;
-    color: var(--muted) !important;
-    text-decoration: none !important;
+  .mobile-tabbar button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 50px;
+    padding: 4px 6px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    font-size: 0.7rem;
+    font-weight: 640;
+    color: var(--muted);
+    text-decoration: none;
   }
-  .mobile-tabbar svg,
-  .vp-site-nav .vp-nav-item svg {
-    width: 20px !important;
-    height: 20px !important;
-    flex: 0 0 20px !important;
+  .mobile-tabbar svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
   }
   .mobile-tabbar a.is-active,
-  .mobile-tabbar button.is-active,
-  .vp-site-nav .vp-site-current {
-    background: var(--glass-thumb) !important;
-    border-color: var(--glass-border) !important;
-    color: var(--accent) !important;
-    font-weight: 720 !important;
-    box-shadow: var(--glass-thumb-shadow) !important;
+  .mobile-tabbar button.is-active {
+    background: var(--glass-thumb);
+    border-color: var(--glass-border);
+    color: var(--accent);
+    font-weight: 720;
+    box-shadow: var(--glass-thumb-shadow);
   }
 
   /* Slim Floating Glass Quick Action Bar (Never Cluttered, Never Clipped) */
   .action-bar {
-    bottom: calc(80px + max(10px, env(safe-area-inset-bottom))) !important;
-    left: 16px !important;
-    right: 16px !important;
-    padding: 7px 9px 7px 14px !important;
-    border-radius: 9999px !important;
-    border: 1px solid var(--glass-border) !important;
-    background: var(--bar-bg) !important;
-    -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
-    backdrop-filter: var(--glass-blur-heavy) !important;
+    bottom: calc(80px + max(10px, env(safe-area-inset-bottom)));
+    left: 16px;
+    right: 16px;
+    padding: 7px 9px 7px 14px;
+    border-radius: 9999px;
+    border: 1px solid var(--glass-border);
+    background: var(--bar-bg);
+    -webkit-backdrop-filter: var(--glass-blur-heavy);
+    backdrop-filter: var(--glass-blur-heavy);
     box-shadow:
       inset 0 1px 0.5px var(--glass-rim),
       inset 0 -1px 0 var(--glass-bottom-refract),
-      0 10px 28px var(--shadow-2) !important;
+      0 10px 28px var(--shadow-2);
   }
   .action-bar.is-inline-cta {
-    display: none !important;
+    display: none;
   }
   .action-bar .ab-meta {
-    margin-bottom: 3px !important;
-    font-size: 0.7rem !important;
+    margin-bottom: 3px;
+    font-size: 0.7rem;
   }
   .action-bar .ab-status {
-    font-size: 0.72rem !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .action-bar button.ab-main {
-    min-height: 38px !important;
-    padding: 8px 16px !important;
-    font-size: 0.82rem !important;
+    min-height: 38px;
+    padding: 8px 16px;
+    font-size: 0.82rem;
   }
 
   /* Generous Bottom Clearance so Footer & Empty States NEVER Clip */
   main.studio-canvas {
-    padding-bottom: calc(168px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
   }
   #libraryView {
-    padding-bottom: 24px !important;
+    padding-bottom: 24px;
   }
   main.app-shell {
-    padding-top: max(14px, env(safe-area-inset-top)) !important;
-    padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+    padding-top: max(14px, env(safe-area-inset-top));
+    padding-bottom: calc(108px + env(safe-area-inset-bottom));
   }
 
   /* Library Mobile Toolbar Stacks Cleanly if Narrow */
   .lib-toolbar {
-    flex-wrap: wrap !important;
-    gap: 8px !important;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .lib-filters {
     flex: 1 1 100%;
@@ -784,67 +751,67 @@ button.nav-tab.is-active {
 /* Liquid Glass Dialogs & Sheets */
 dialog.guide,
 dialog.sheet {
-  background: var(--surface) !important;
+  background: var(--surface);
   -webkit-backdrop-filter: var(--glass-blur-heavy);
   backdrop-filter: var(--glass-blur-heavy);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 26px !important;
+  border: 1px solid var(--glass-border);
+  border-radius: 26px;
   box-shadow:
     inset 0 1px 0.5px var(--glass-rim),
-    0 24px 64px var(--shadow-3) !important;
+    0 24px 64px var(--shadow-3);
 }
 
 /* Input Well & Edge-Faded Chips */
 .url-row {
-  background: var(--surface-soft) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 16px !important;
-  padding: 5px 6px 5px 12px !important;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  background: var(--surface-soft);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 5px 6px 5px 12px;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 .url-row:focus-within {
-  background: var(--surface-hover) !important;
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px var(--ring) !important;
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 .url-row input:focus,
 .url-row input:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+  outline: none;
+  box-shadow: none;
 }
 .url-row:has(#source-url:placeholder-shown) .clear-url-button,
 .url-row:not(.has-value):not(:has(#source-url:not(:placeholder-shown))) .clear-url-button {
-  display: none !important;
+  display: none;
 }
 .clear-url-button {
-  border-radius: 9999px !important;
-  border: 0 !important;
-  background: var(--glass-track) !important;
-  min-width: 34px !important;
-  min-height: 34px !important;
-  flex: 0 0 34px !important;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--glass-track);
+  min-width: 34px;
+  min-height: 34px;
+  flex: 0 0 34px;
 }
 .paste-button {
-  border-radius: 9999px !important;
-  background: var(--glass-thumb) !important;
-  border: 1px solid var(--glass-border) !important;
-  color: var(--accent) !important;
-  font-weight: 700 !important;
-  box-shadow: var(--glass-thumb-shadow) !important;
+  border-radius: 9999px;
+  background: var(--glass-thumb);
+  border: 1px solid var(--glass-border);
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: var(--glass-thumb-shadow);
 }
 .platform-list {
-  padding: 2px 24px 8px 0 !important;
+  padding: 2px 24px 8px 0;
   -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
   mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
 }
 .platform-chip,
 .platform-pill {
-  background: var(--surface) !important;
+  background: var(--surface);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
   backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 9999px !important;
-  box-shadow: inset 0 1px 0 var(--glass-rim-soft), 0 2px 6px var(--shadow-1) !important;
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 var(--glass-rim-soft), 0 2px 6px var(--shadow-1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -858,13 +825,15 @@ dialog.sheet {
   .mode-tab,
   .src-tab,
   .vp-nav-item {
-    transition: none !important;
+    transition: none;
   }
   button:active:not(:disabled),
   .filebtn:active,
   .mobile-tabbar a:active,
   .mobile-tabbar button:active,
   .vp-nav-item:active {
-    transform: none !important;
+    transform: none;
   }
+}
+
 }
