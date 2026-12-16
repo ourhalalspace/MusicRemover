@@ -99,11 +99,24 @@ function isVersionedAsset(url, request) {
   return url.searchParams.get("v") === CACHE_VERSION;
 }
 
+function ensureIsolated(response) {
+  if (!response || response.status !== 200 || response.type === "opaque" || response.type === "opaqueredirect") {
+    return response;
+  }
+  var h = response.headers;
+  if (h && h.get("Cross-Origin-Embedder-Policy") === "require-corp"
+    && h.get("Cross-Origin-Opener-Policy") === "same-origin"
+    && h.get("Cross-Origin-Resource-Policy") === "same-origin") {
+    return response;
+  }
+  return wrap(response);
+}
+
 async function handle(request, cacheFirst, skipSwCache) {
   var cache = skipSwCache ? null : await caches.open(CACHE_NAME);
   if (cacheFirst && cache) {
     var hit = await cache.match(request);
-    if (hit) return hit;
+    if (hit) return ensureIsolated(hit);
   }
   try {
     var response = await fetch(request);
@@ -120,7 +133,7 @@ async function handle(request, cacheFirst, skipSwCache) {
       cached = await cache.match(new URL("index.html", self.registration.scope).href, { ignoreSearch: true })
         || await cache.match(self.registration.scope, { ignoreSearch: true });
     }
-    if (cached) return cached;
+    if (cached) return ensureIsolated(cached);
     console.error(error);
     return Response.error();
   }

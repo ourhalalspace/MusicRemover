@@ -254,7 +254,7 @@
       el(0x2AD7B1, u32(1000000)),
       el(0x4489, f64(durationMs)),
       el(0x4D80, str("Music Remover")),
-      el(0x5741, str("Music Remover 1.0.0"))
+      el(0x5741, str("Music Remover 1.0.1"))
     ]);
     var tracks = el(0x1654AE6B, el(0xAE, [
       el(0xD7, u8(1)),

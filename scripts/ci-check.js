@@ -20,6 +20,535 @@ function sha256Buffers(bufs) {
   return h.digest("hex");
 }
 
+function walkFiles(dir, out = []) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (ent.name === ".git" || ent.name === "node_modules") continue;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walkFiles(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+/* ---------- Zero-dependency JS Tokenizer & Lexical Scope (no-undef) Verifier ---------- */
+const JS_KEYWORDS = new Set([
+  "await", "break", "case", "catch", "class", "const", "continue", "debugger",
+  "default", "delete", "do", "else", "enum", "export", "extends", "false",
+  "finally", "for", "function", "if", "import", "in", "instanceof", "let",
+  "new", "null", "of", "return", "super", "switch", "this", "throw", "true",
+  "try", "typeof", "var", "void", "while", "with", "yield", "async", "arguments",
+  "get", "set", "static", "from", "as"
+]);
+
+const REGEX_PREV_KEYWORDS = new Set([
+  "return", "typeof", "in", "of", "throw", "case", "new", "delete", "void",
+  "else", "do", "yield", "await", "instanceof"
+]);
+
+const REGEX_PREV_PUNCTS = new Set([
+  "(", "[", "{", "=", ",", ";", ":", "!", "?", "&", "|", "&&", "||", "??",
+  "+", "-", "*", "%", "^", "~", "<", ">", "<=", ">=", "==", "!=", "===", "!==",
+  "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "=>", "..."
+]);
+
+const KNOWN_GLOBALS = new Set([
+  "window", "self", "globalThis", "top", "document", "navigator", "location", "history",
+  "localStorage", "sessionStorage", "caches", "indexedDB", "crypto", "performance", "console",
+  "fetch", "Request", "Response", "Headers", "URL", "Blob", "File", "DataView", "ArrayBuffer",
+  "SharedArrayBuffer", "Uint8Array", "Uint16Array", "Uint32Array", "Int8Array", "Int16Array",
+  "Int32Array", "Float32Array", "Float64Array", "Promise", "Map", "Set", "WeakMap", "WeakSet",
+  "TextEncoder", "TextDecoder", "AudioContext", "webkitAudioContext", "OfflineAudioContext",
+  "AudioEncoder", "AudioData", "Worker", "MutationObserver", "IntersectionObserver",
+  "AbortController", "DOMException", "Event", "CustomEvent", "Notification", "MediaMetadata",
+  "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame",
+  "cancelAnimationFrame", "confirm", "alert", "matchMedia", "getSelection", "importScripts",
+  "postMessage", "onmessage", "onerror", "addEventListener", "removeEventListener",
+  "module", "exports", "require", "__dirname", "__filename", "process", "Buffer",
+  "Math", "Number", "String", "Boolean", "Object", "Array", "Date", "JSON", "RegExp", "Symbol",
+  "Error", "RangeError", "TypeError", "SyntaxError", "ReferenceError", "Proxy", "Reflect",
+  "Infinity", "NaN", "undefined", "isFinite", "isNaN", "parseFloat", "parseInt",
+  "encodeURIComponent", "decodeURIComponent", "encodeURI", "decodeURI", "atob", "btoa",
+  // MusicRemover documented cross-script globals
+  "ASSET_V", "VPTheme", "MRModels", "Exporter", "Mp4Mux", "ZipStore", "Vp9Webm",
+  "VPDiag", "VPMobile", "VPConvenience", "SpPipeline", "DspPool", "FirstProc",
+  "VPMediaCoordinator", "VPStudio", "VPStudioHost", "Dsp", "SpStages", "ort", "lamejs"
+]);
+
+function tokenizeJs(src) {
+  const toks = [];
+  let i = 0, line = 1;
+  const n = src.length;
+  if (src.startsWith("#!")) {
+    while (i < n && src[i] !== "\n") i++;
+  }
+  const prevSig = () => (toks.length ? toks[toks.length - 1] : null);
+  const canStartRegex = () => {
+    const p = prevSig();
+    if (!p) return true;
+    if (p.type === "kw" && REGEX_PREV_KEYWORDS.has(p.val)) return true;
+    if (p.type === "punct" && REGEX_PREV_PUNCTS.has(p.val)) return true;
+    return false;
+  };
+  const isIdStart = (c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c === "_" || c === "$";
+  const isIdPart = (c) => isIdStart(c) || (c >= "0" && c <= "9");
+
+  while (i < n) {
+    const ch = src[i];
+    if (ch === "\n") { line++; i++; continue; }
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\f") { i++; continue; }
+    // Line comment
+    if (ch === "/" && src[i + 1] === "/") {
+      i += 2;
+      while (i < n && src[i] !== "\n") i++;
+      continue;
+    }
+    // Block comment
+    if (ch === "/" && src[i + 1] === "*") {
+      i += 2;
+      while (i < n && !(src[i] === "*" && src[i + 1] === "/")) {
+        if (src[i] === "\n") line++;
+        i++;
+      }
+      i += 2;
+      continue;
+    }
+    // Regex literal
+    if (ch === "/" && canStartRegex()) {
+      const startLine = line;
+      i++;
+      let inClass = false;
+      while (i < n) {
+        if (src[i] === "\\") { i += 2; continue; }
+        if (src[i] === "[") inClass = true;
+        else if (src[i] === "]") inClass = false;
+        else if (src[i] === "/" && !inClass) { i++; break; }
+        else if (src[i] === "\n") { line++; break; }
+        i++;
+      }
+      while (i < n && /[a-z]/i.test(src[i])) i++;
+      toks.push({ type: "lit", val: "/re/", line: startLine });
+      continue;
+    }
+    // Single/double string
+    if (ch === '"' || ch === "'") {
+      const quote = ch, startLine = line;
+      i++;
+      while (i < n && src[i] !== quote) {
+        if (src[i] === "\\") { if (src[i + 1] === "\n") line++; i += 2; continue; }
+        if (src[i] === "\n") line++;
+        i++;
+      }
+      i++;
+      toks.push({ type: "lit", val: "str", line: startLine });
+      continue;
+    }
+    // Template literal (preserve ${...} expressions as normal tokens)
+    if (ch === "`") {
+      const startLine = line;
+      i++;
+      toks.push({ type: "lit", val: "tpl", line: startLine });
+      let exprDepth = 0;
+      while (i < n) {
+        if (src[i] === "\\") { if (src[i + 1] === "\n") line++; i += 2; continue; }
+        if (src[i] === "\n") { line++; i++; continue; }
+        if (src[i] === "`" && exprDepth === 0) { i++; break; }
+        if (src[i] === "$" && src[i + 1] === "{") {
+          i += 2;
+          let depth = 1;
+          const exprStart = i;
+          const exprLine = line;
+          while (i < n && depth > 0) {
+            if (src[i] === '"' || src[i] === "'") {
+              const q = src[i++];
+              while (i < n && src[i] !== q) { if (src[i] === "\\") i += 2; else i++; }
+              i++;
+            } else if (src[i] === "{") { depth++; i++; }
+            else if (src[i] === "}") { depth--; if (depth > 0) i++; }
+            else { if (src[i] === "\n") line++; i++; }
+          }
+          const inner = tokenizeJs(src.slice(exprStart, i));
+          for (const t of inner) toks.push({ ...t, line: t.line + exprLine - 1 });
+          i++; // consume closing }
+          continue;
+        }
+        i++;
+      }
+      continue;
+    }
+    // Number literal
+    if ((ch >= "0" && ch <= "9") || (ch === "." && src[i + 1] >= "0" && src[i + 1] <= "9")) {
+      const startLine = line;
+      while (i < n && /[0-9a-fA-FxXoObBn._eE]/.test(src[i])) {
+        if ((src[i] === "e" || src[i] === "E") && (src[i + 1] === "+" || src[i + 1] === "-")) i += 2;
+        else i++;
+      }
+      toks.push({ type: "lit", val: "num", line: startLine });
+      continue;
+    }
+    // Identifier / keyword
+    if (isIdStart(ch)) {
+      const start = i, startLine = line;
+      while (i < n && isIdPart(src[i])) i++;
+      const val = src.slice(start, i);
+      toks.push({ type: JS_KEYWORDS.has(val) ? "kw" : "id", val, line: startLine });
+      continue;
+    }
+    // Multi-char punctuators
+    const three = src.slice(i, i + 3);
+    const two = src.slice(i, i + 2);
+    if (three === "===" || three === "!==" || three === "..." || three === ">>>") {
+      toks.push({ type: "punct", val: three, line });
+      i += 3;
+      continue;
+    }
+    if (["==", "!=", "<=", ">=", "&&", "||", "??", "=>", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "?.", "<<", ">>"].includes(two)) {
+      toks.push({ type: "punct", val: two, line });
+      i += 2;
+      continue;
+    }
+    toks.push({ type: "punct", val: ch, line });
+    i++;
+  }
+  return toks;
+}
+
+function checkNoUndef(label, src, lineOffset = 0) {
+  const toks = tokenizeJs(src);
+  const declared = new Set(KNOWN_GLOBALS);
+  const typeofGuardedOnLine = new Map(); // line -> Set(names)
+
+  // Pass 1: collect all declared bindings (var/let/const/function/class/params/catch)
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (t.type === "kw" && t.val === "typeof" && toks[i + 1] && toks[i + 1].type === "id") {
+      const ln = toks[i + 1].line;
+      if (!typeofGuardedOnLine.has(ln)) typeofGuardedOnLine.set(ln, new Set());
+      typeofGuardedOnLine.get(ln).add(toks[i + 1].val);
+    }
+    if (t.type === "kw" && (t.val === "function" || t.val === "class")) {
+      let j = i + 1;
+      if (toks[j] && toks[j].val === "*") j++;
+      if (toks[j] && toks[j].type === "id") {
+        declared.add(toks[j].val);
+        j++;
+      }
+      if (t.val === "function" && toks[j] && toks[j].val === "(") {
+        let depth = 1;
+        j++;
+        while (j < toks.length && depth > 0) {
+          if (toks[j].val === "(") depth++;
+          else if (toks[j].val === ")") depth--;
+          else if (toks[j].type === "id" && (!toks[j - 1] || toks[j - 1].val !== ".")) {
+            declared.add(toks[j].val);
+          }
+          j++;
+        }
+      }
+    }
+    if (t.type === "kw" && t.val === "catch" && toks[i + 1] && toks[i + 1].val === "(") {
+      let j = i + 2, depth = 1;
+      while (j < toks.length && depth > 0) {
+        if (toks[j].val === "(") depth++;
+        else if (toks[j].val === ")") depth--;
+        else if (toks[j].type === "id") declared.add(toks[j].val);
+        j++;
+      }
+    }
+    // Arrow function parameters: (a, b) => or x =>
+    if (t.type === "punct" && t.val === "=>") {
+      const prev = toks[i - 1];
+      if (prev && prev.type === "id") {
+        declared.add(prev.val);
+      } else if (prev && prev.val === ")") {
+        let j = i - 2, depth = 1;
+        while (j >= 0 && depth > 0) {
+          if (toks[j].val === ")") depth++;
+          else if (toks[j].val === "(") depth--;
+          else if (toks[j].type === "id" && (!toks[j - 1] || toks[j - 1].val !== ".")) {
+            declared.add(toks[j].val);
+          }
+          j--;
+        }
+      }
+    }
+    if (t.type === "kw" && (t.val === "var" || t.val === "let" || t.val === "const")) {
+      let j = i + 1;
+      let paren = 0, brace = 0, bracket = 0;
+      let inInit = false;
+      while (j < toks.length) {
+        const cur = toks[j];
+        if (paren === 0 && brace === 0 && bracket === 0 && (cur.val === ";" || cur.val === "in" || cur.val === "of")) break;
+        if (cur.val === "(") paren++;
+        else if (cur.val === ")") { if (paren === 0) break; paren--; }
+        else if (cur.val === "{") brace++;
+        else if (cur.val === "}") { if (brace === 0) break; brace--; }
+        else if (cur.val === "[") bracket++;
+        else if (cur.val === "]") { if (bracket === 0) break; bracket--; }
+        else if (paren === 0 && brace === 0 && bracket === 0 && cur.val === ",") { inInit = false; }
+        else if (paren === 0 && brace === 0 && bracket === 0 && cur.val === "=") { inInit = true; }
+        else if (!inInit && cur.type === "id") {
+          const next = toks[j + 1];
+          // In object destructuring `{ a: b }`, `a` is property key and `b` is bound identifier
+          if (!(brace > 0 && next && next.val === ":")) {
+            declared.add(cur.val);
+          }
+        }
+        j++;
+      }
+    }
+  }
+
+  // Pass 2: verify every non-property identifier reference is declared or typeof-guarded on same line
+  // Also enforce function-local isolation for `keepBusy` style cross-function leaks via AST-like function-body check
+  const errors = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (t.type !== "id") continue;
+    const prev = toks[i - 1];
+    const next = toks[i + 1];
+    // Skip property access: obj.prop or obj?.prop
+    if (prev && (prev.val === "." || prev.val === "?.")) continue;
+    // Skip object literal key / label: `{ foo: 1 }` or `label:` (excluding ternary `? a : b`)
+    if (next && next.val === ":" && (!prev || (prev.val !== "?" && prev.val !== "case"))) continue;
+    // Skip break/continue label
+    if (prev && prev.type === "kw" && (prev.val === "break" || prev.val === "continue")) continue;
+    // Skip typeof-guarded symbols on the same line (e.g. `if (typeof fn === "function") fn()`)
+    const guarded = typeofGuardedOnLine.get(t.line);
+    if (guarded && guarded.has(t.val)) continue;
+    if (!declared.has(t.val)) {
+      errors.push(`${label}:${t.line + lineOffset} undeclared identifier "${t.val}"`);
+    }
+  }
+  return errors;
+}
+
+/* Verify lexical function/block scopes (catches both undeclared identifiers and cross-function leaks like keepBusy) */
+function verifyLexicalScopes(label, src, lineOffset = 0) {
+  const toks = tokenizeJs(src);
+  const typeofGuardedOnLine = new Map();
+  for (let i = 0; i < toks.length; i++) {
+    if (toks[i].type === "kw" && toks[i].val === "typeof" && toks[i + 1] && toks[i + 1].type === "id") {
+      const ln = toks[i + 1].line;
+      if (!typeofGuardedOnLine.has(ln)) typeofGuardedOnLine.set(ln, new Set());
+      typeofGuardedOnLine.get(ln).add(toks[i + 1].val);
+    }
+  }
+
+  const allScopes = [];
+  function makeScope(parent, isFn, initialDecls) {
+    const s = { parent, isFn, decls: new Set(initialDecls || []), refs: [] };
+    allScopes.push(s);
+    return s;
+  }
+
+  const rootScope = makeScope(null, true, KNOWN_GLOBALS);
+  const scopeStack = [rootScope];
+  const curScope = () => scopeStack[scopeStack.length - 1];
+  const fnScope = () => {
+    for (let k = scopeStack.length - 1; k >= 0; k--) {
+      if (scopeStack[k].isFn) return scopeStack[k];
+    }
+    return rootScope;
+  };
+
+  let pendingFnParams = null;
+  let pendingCatchParam = null;
+  let pendingForDecls = null;
+  const braceKindStack = [];
+
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    const prev = toks[i - 1];
+    const next = toks[i + 1];
+
+    if (t.type === "kw" && t.val === "function") {
+      let j = i + 1;
+      if (toks[j] && toks[j].val === "*") j++;
+      let fnName = null;
+      if (toks[j] && toks[j].type === "id") {
+        fnName = toks[j].val;
+        const ctxPrev = (prev && prev.type === "kw" && prev.val === "async") ? toks[i - 2] : prev;
+        const isExpr = ctxPrev && (
+          (ctxPrev.type === "punct" && ["=", "(", "[", ",", ":", "?", "&&", "||", "??", "!", "+", "-", "=>"].includes(ctxPrev.val)) ||
+          (ctxPrev.type === "kw" && ["return", "throw", "case", "new", "void", "typeof"].includes(ctxPrev.val))
+        );
+        if (!isExpr) fnScope().decls.add(fnName);
+        j++;
+      }
+      const params = new Set();
+      if (fnName) params.add(fnName);
+      if (toks[j] && toks[j].val === "(") {
+        let depth = 1; j++;
+        while (j < toks.length && depth > 0) {
+          if (toks[j].val === "(") depth++;
+          else if (toks[j].val === ")") depth--;
+          else if (toks[j].type === "id" && (!toks[j - 1] || toks[j - 1].val !== ".")) params.add(toks[j].val);
+          j++;
+        }
+      }
+      pendingFnParams = params;
+      i = j - 1;
+      continue;
+    }
+
+    if (t.type === "kw" && t.val === "catch") {
+      const params = new Set();
+      let j = i + 1;
+      if (toks[j] && toks[j].val === "(") {
+        let depth = 1; j++;
+        while (j < toks.length && depth > 0) {
+          if (toks[j].val === "(") depth++;
+          else if (toks[j].val === ")") depth--;
+          else if (toks[j].type === "id") params.add(toks[j].val);
+          j++;
+        }
+      }
+      pendingCatchParam = params;
+      i = j - 1;
+      continue;
+    }
+
+    // Track `for (let/const x ...)` bindings into the loop body (block or single statement)
+    if (t.type === "kw" && t.val === "for" && next && next.val === "(") {
+      let j = i + 2;
+      if (toks[j] && toks[j].type === "kw" && (toks[j].val === "let" || toks[j].val === "const")) {
+        const decls = new Set();
+        let k = j + 1, paren = 0, brace = 0, bracket = 0, inInit = false;
+        while (k < toks.length) {
+          const cur = toks[k];
+          if (paren === 0 && brace === 0 && bracket === 0 && (cur.val === ";" || cur.val === "in" || cur.val === "of" || cur.val === ")")) break;
+          if (cur.val === "(") paren++;
+          else if (cur.val === ")") paren--;
+          else if (cur.val === "{") brace++;
+          else if (cur.val === "}") brace--;
+          else if (cur.val === "[") bracket++;
+          else if (cur.val === "]") bracket--;
+          else if (paren === 0 && brace === 0 && bracket === 0 && cur.val === ",") inInit = false;
+          else if (paren === 0 && brace === 0 && bracket === 0 && cur.val === "=") inInit = true;
+          else if (!inInit && cur.type === "id" && !(brace > 0 && toks[k + 1] && toks[k + 1].val === ":")) decls.add(cur.val);
+          k++;
+        }
+        // Attach to current scope as well so single-line `for (let i = 0; i < n; i++) body;` resolves cleanly
+        for (const d of decls) curScope().decls.add(d);
+        pendingForDecls = decls;
+      }
+      continue;
+    }
+
+    if (t.type === "punct" && t.val === "=>" && next && next.val === "{") {
+      const params = new Set();
+      if (prev && prev.type === "id") params.add(prev.val);
+      else if (prev && prev.val === ")") {
+        let j = i - 2, depth = 1;
+        while (j >= 0 && depth > 0) {
+          if (toks[j].val === ")") depth++;
+          else if (toks[j].val === "(") depth--;
+          else if (toks[j].type === "id" && (!toks[j - 1] || toks[j - 1].val !== ".")) params.add(toks[j].val);
+          j--;
+        }
+      }
+      pendingFnParams = params;
+      continue;
+    }
+
+    if (t.type === "punct" && t.val === "{") {
+      if (pendingFnParams) {
+        scopeStack.push(makeScope(curScope(), true, pendingFnParams));
+        pendingFnParams = null;
+        braceKindStack.push("fn");
+      } else if (pendingCatchParam) {
+        scopeStack.push(makeScope(curScope(), false, pendingCatchParam));
+        pendingCatchParam = null;
+        braceKindStack.push("block");
+      } else {
+        const isObj = prev && (
+          (prev.type === "punct" && ["=", "(", "[", ",", ":", "?", "&&", "||", "??", "!", "+", "-", "=>"].includes(prev.val)) ||
+          (prev.type === "kw" && ["return", "throw", "case"].includes(prev.val))
+        );
+        if (isObj) {
+          braceKindStack.push("obj");
+        } else {
+          scopeStack.push(makeScope(curScope(), false, pendingForDecls));
+          pendingForDecls = null;
+          braceKindStack.push("block");
+        }
+      }
+      continue;
+    }
+
+    if (t.type === "punct" && t.val === "}") {
+      const kind = braceKindStack.pop();
+      if ((kind === "fn" || kind === "block") && scopeStack.length > 1) scopeStack.pop();
+      continue;
+    }
+
+    if (t.type === "kw" && (t.val === "var" || t.val === "let" || t.val === "const")) {
+      const target = t.val === "var" ? fnScope() : curScope();
+      let j = i + 1;
+      let paren = 0, brace = 0, bracket = 0, inInit = false;
+      while (j < toks.length) {
+        const cur = toks[j];
+        if (paren === 0 && brace === 0 && bracket === 0 && (cur.val === ";" || cur.val === "in" || cur.val === "of")) break;
+        if (cur.val === "(") paren++;
+        else if (cur.val === ")") { if (paren === 0) break; paren--; }
+        else if (cur.val === "{") brace++;
+        else if (cur.val === "}") { if (brace === 0) break; brace--; }
+        else if (cur.val === "[") bracket++;
+        else if (cur.val === "]") { if (bracket === 0) break; bracket--; }
+        else if (paren === 0 && brace === 0 && bracket === 0 && cur.val === ",") inInit = false;
+        else if (paren === 0 && brace === 0 && bracket === 0 && cur.val === "=") inInit = true;
+        else if (!inInit && cur.type === "id" && !(brace > 0 && toks[j + 1] && toks[j + 1].val === ":")) {
+          target.decls.add(cur.val);
+        }
+        j++;
+      }
+      continue;
+    }
+
+    // Single-expression arrow `x => expr` or `(a, b) => expr` (without `{}`)
+    if (t.type === "punct" && t.val === "=>" && next && next.val !== "{") {
+      if (prev && prev.type === "id") curScope().decls.add(prev.val);
+      else if (prev && prev.val === ")") {
+        let j = i - 2, depth = 1;
+        while (j >= 0 && depth > 0) {
+          if (toks[j].val === ")") depth++;
+          else if (toks[j].val === "(") depth--;
+          else if (toks[j].type === "id" && (!toks[j - 1] || toks[j - 1].val !== ".")) curScope().decls.add(toks[j].val);
+          j--;
+        }
+      }
+      continue;
+    }
+
+    if (t.type !== "id") continue;
+    if (prev && (prev.val === "." || prev.val === "?.")) continue;
+    if (next && next.val === ":" && (!prev || (prev.val !== "?" && prev.val !== "case"))) continue;
+    if (prev && prev.type === "kw" && (prev.val === "break" || prev.val === "continue")) continue;
+    if (next && next.val === "=>") continue;
+    if (prev && (prev.val === "(" || prev.val === ",")) {
+      let scan = i + 1;
+      while (scan < toks.length && (toks[scan].type === "id" || toks[scan].val === ",")) scan++;
+      if (toks[scan] && toks[scan].val === ")" && toks[scan + 1] && toks[scan + 1].val === "=>") continue;
+    }
+    const guarded = typeofGuardedOnLine.get(t.line);
+    if (guarded && guarded.has(t.val)) continue;
+    curScope().refs.push({ name: t.val, line: t.line + lineOffset });
+  }
+
+  const errors = [];
+  for (const sc of allScopes) {
+    for (const r of sc.refs) {
+      let s = sc, found = false;
+      while (s) {
+        if (s.decls.has(r.name)) { found = true; break; }
+        s = s.parent;
+      }
+      if (!found) errors.push(`${label}:${r.line} undeclared or out-of-scope identifier "${r.name}"`);
+    }
+  }
+  return errors;
+}
+
 let passed = 0;
 function check(name, fn) {
   fn();
@@ -27,12 +556,12 @@ function check(name, fn) {
   console.log("PASS:", name);
 }
 
-// 1. JavaScript syntax validation
-check("1. JS syntax validation", () => {
-  const jsFiles = fs.readdirSync(ROOT).filter((f) => f.endsWith(".js"));
-  assert(jsFiles.length > 0, "No root .js files found");
+// 1. Recursive JavaScript / MJS syntax validation
+check("1. Recursive JS/MJS syntax validation", () => {
+  const jsFiles = walkFiles(ROOT).filter((f) => /\.(m?js)$/.test(f));
+  assert(jsFiles.length >= 20, `Expected >=20 JS/MJS files recursively, found ${jsFiles.length}`);
   for (const f of jsFiles) {
-    execFileSync(process.execPath, ["--check", path.join(ROOT, f)], { stdio: "pipe" });
+    execFileSync(process.execPath, ["--check", f], { stdio: "pipe" });
   }
 });
 
@@ -54,15 +583,43 @@ check("2. Inline script syntax validation", () => {
   assert(count >= 1, "Expected inline scripts in index.html");
 });
 
-// 3. DSP self-test
-check("3. DSP self-test", () => {
+// 3. Lexical scope / undeclared-identifier (no-undef) check across first-party JS and inline scripts
+check("3. Lexical scope & no-undef validation", () => {
+  // Self-test that verifier catches both undeclared calls and cross-function leaks (MR-AUD-001 / MR-AUD-002)
+  const selfErrs = verifyLexicalScopes("selftest", 'function a(){ var keepBusy = true; return keepBusy; } function b(){ if (!keepBusy) clearRemoteVocalPreview(); }');
+  assert(selfErrs.some((e) => e.includes('"keepBusy"')), "no-undef verifier failed to detect cross-function keepBusy leak");
+  assert(selfErrs.some((e) => e.includes('"clearRemoteVocalPreview"')), "no-undef verifier failed to detect undeclared clearRemoteVocalPreview");
+
+  const errors = [];
+  const firstPartyJs = walkFiles(ROOT).filter((f) => {
+    const rel = path.relative(ROOT, f).replace(/\\/g, "/");
+    return rel.endsWith(".js") && !rel.startsWith("lib/") && !rel.startsWith("ort/");
+  });
+  for (const f of firstPartyJs) {
+    const rel = path.relative(ROOT, f).replace(/\\/g, "/");
+    const src = fs.readFileSync(f, "utf8");
+    errors.push(...checkNoUndef(rel, src, 0), ...verifyLexicalScopes(rel, src, 0));
+  }
+  const html = read("index.html");
+  const rx = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = rx.exec(html)) !== null) {
+    const startLine = html.slice(0, m.index).split("\n").length - 1;
+    errors.push(...checkNoUndef("index.html", m[1], startLine), ...verifyLexicalScopes("index.html", m[1], startLine));
+  }
+  const uniqueErrors = [...new Set(errors)];
+  assert.strictEqual(uniqueErrors.length, 0, "Undeclared/out-of-scope identifiers found:\n  " + uniqueErrors.join("\n  "));
+});
+
+// 4. DSP self-test
+check("4. DSP self-test", () => {
   const Dsp = require(path.join(ROOT, "dsp.js"));
   const res = Dsp.selfTest();
   assert(typeof res === "string" && res.includes("mdx-identitas"), "Unexpected Dsp.selfTest output: " + res);
 });
 
-// 4. Spleeter identity reconstruction & split-path equivalence
-check("4. Spleeter identity reconstruction", () => {
+// 5. Spleeter identity reconstruction & split-path equivalence
+check("5. Spleeter identity reconstruction", () => {
   const SpStages = require(path.join(ROOT, "spleeter-stages.js"));
   const n = 44100;
   const L = new Float32Array(n), R = new Float32Array(n);
@@ -88,8 +645,8 @@ check("4. Spleeter identity reconstruction", () => {
   assert(maxErr < 1e-6, "Spleeter interior identity error too large: " + maxErr);
 });
 
-// 5. Asset-version consistency
-check("5. Asset-version consistency", () => {
+// 6. Asset-version consistency
+check("6. Asset-version consistency", () => {
   const html = read("index.html");
   const m = html.match(/var\s+ASSET_V\s*=\s*"([^"]+)"/);
   assert(m, "ASSET_V not found in index.html");
@@ -107,8 +664,8 @@ check("5. Asset-version consistency", () => {
   assert(verTxt.includes("1.0.1"), `Unexpected VERSION.txt: ${verTxt}`);
 });
 
-// 6. Service-worker precache consistency
-check("6. Service-worker precache consistency", () => {
+// 7. Service-worker precache consistency
+check("7. Service-worker precache consistency", () => {
   const sw = read("coi-serviceworker.js");
   const arrays = [...sw.matchAll(/var\s+PRECACHE_(?:STATIC|SCRIPTS)\s*=\s*\[([\s\S]*?)\];/g)];
   assert.strictEqual(arrays.length, 2, "Expected PRECACHE_STATIC and PRECACHE_SCRIPTS");
@@ -122,8 +679,8 @@ check("6. Service-worker precache consistency", () => {
   assert(!sw.includes("fraunces-latin-wght-italic.woff2"), "Unused italic font still in SW precache");
 });
 
-// 7, 8, 9. Bundled & split model byte-length and SHA-256 verification
-check("7-9. Bundled & split model byte-length and SHA-256 verification", () => {
+// 8. Bundled & split model byte-length and SHA-256 verification
+check("8. Bundled & split model byte-length and SHA-256 verification", () => {
   const { MODELS, isModelBundled } = require(path.join(ROOT, "models-config.js"));
   assert.strictEqual(MODELS.length, 7, "Expected 7 models in MRModels.MODELS");
   let bundledCount = 0, splitCount = 0;
@@ -152,8 +709,8 @@ check("7-9. Bundled & split model byte-length and SHA-256 verification", () => {
   assert.strictEqual(splitCount, 1, "Expected 1 split bundled model (kim16)");
 });
 
-// 10. Local asset path validation
-check("10. Local asset path validation", () => {
+// 9. Local asset, Markdown link & CI workflow validation
+check("9. Local asset, Markdown link & CI workflow validation", () => {
   const html = read("index.html");
   for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const raw = m[1];
@@ -168,10 +725,20 @@ check("10. Local asset path validation", () => {
   for (const icon of manifest.icons || []) {
     assert(fs.existsSync(path.join(ROOT, icon.src)), `Missing manifest icon: ${icon.src}`);
   }
+  const readme = read("README.md");
+  for (const m of readme.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
+    const target = m[1].trim();
+    if (/^(?:https?:|mailto:|#)/i.test(target)) continue;
+    const clean = target.split("?")[0].split("#")[0];
+    assert(fs.existsSync(path.join(ROOT, clean)), `Broken local Markdown link in README.md: ${clean}`);
+  }
+  assert(fs.existsSync(path.join(ROOT, "THIRD_PARTY_NOTICES.md")), "Missing THIRD_PARTY_NOTICES.md");
+  assert(fs.existsSync(path.join(ROOT, ".github/workflows/ci.yml")), "Missing .github/workflows/ci.yml");
+  assert(fs.existsSync(path.join(ROOT, ".nojekyll")), "Missing .nojekyll");
 });
 
-// 11. Worker import path validation
-check("11. Worker import path validation", () => {
+// 10. Worker import path validation
+check("10. Worker import path validation", () => {
   for (const wf of ["worker.js", "dsp-worker.js", "encoder.js"]) {
     const src = read(wf);
     for (const m of src.matchAll(/importScripts\("([^"]+)"/g)) {
@@ -184,18 +751,41 @@ check("11. Worker import path validation", () => {
   assert(fs.existsSync(path.join(ROOT, "ort/ort.webgpu.min.js")), "Missing local ort/ort.webgpu.min.js");
 });
 
-// 12. Obsolete caches, stale versions, CDN fallbacks, mutable URLs, and unsafe innerHTML
-check("12. Obsolete cache names, stale versions, CDN & innerHTML scan", () => {
-  const filesToScan = ["index.html", "coi-serviceworker.js", "worker.js", "dsp-worker.js", "encoder.js", "exporter.js", "models-config.js", "studio-ui.js"];
-  const forbidden = ["pemutar-fase", "vp-video-translator", "cdn.jsdelivr.net", "/resolve/main/", "?v=1321", "?v=100"];
-  for (const f of filesToScan) {
-    const src = read(f);
+// 11. Full-repository cache/storage isolation, branding, CDN & innerHTML scan
+check("11. Cache/storage isolation, branding, CDN & innerHTML scan", () => {
+  const firstPartyFiles = walkFiles(ROOT).filter((f) => {
+    const rel = path.relative(ROOT, f).replace(/\\/g, "/");
+    if (rel === "scripts/ci-check.js") return false;
+    if (rel.startsWith("lib/") || rel.startsWith("ort/")) return false;
+    return /\.(html|js)$/.test(rel);
+  });
+  const forbidden = [
+    "pemutar-fase",
+    "vp-video-translator",
+    "videoplayer-v8-process-settings",
+    "videoplayer-v7-history",
+    "pemutar-v3-vocal-ekspor",
+    "VideoPlayer 13.2.1",
+    "VideoPlayer-Batch-",
+    "videoplayer-riwayat-",
+    '"kim32"',
+    "cdn.jsdelivr.net",
+    "/resolve/main/",
+    "?v=1321",
+    "?v=100"
+  ];
+  for (const f of firstPartyFiles) {
+    const rel = path.relative(ROOT, f).replace(/\\/g, "/");
+    const src = fs.readFileSync(f, "utf8");
     for (const token of forbidden) {
-      assert(!src.includes(token), `Forbidden token "${token}" found in ${f}`);
+      assert(!src.includes(token), `Forbidden token "${token}" found in ${rel}`);
     }
+    assert(!src.includes("innerHTML"), `innerHTML found in ${rel}`);
   }
-  assert(!read("index.html").includes("innerHTML"), "innerHTML found in index.html");
-  assert(!read("studio-ui.js").includes("innerHTML"), "innerHTML found in studio-ui.js");
+  assert(read("index.html").includes('var HISTORY_KEY = "musicremover-v1-history"'), "index.html HISTORY_KEY not set to musicremover-v1-history");
+  assert(read("studio-ui.js").includes('"musicremover-v1-history"'), "studio-ui.js history key mismatch");
+  const studioCss = read("styles/studio.css");
+  assert(!/\[data-mode="vstop"\],\s*(?:\/\*[\s\S]*?\*\/\s*)?dialog\.guide/.test(studioCss), "Broken trailing comma merging .ab-main stop rule into dialog.guide");
 });
 
 console.log(`\nALL ${passed} CI CHECKS PASSED`);

@@ -181,10 +181,13 @@
       if (!themeBtn || !root.VPTheme) return;
       var st = root.VPTheme.state();
       var isDark = st.resolved === "dark";
-      themeBtn.setAttribute("aria-label", isDark ? "Ganti ke tema Light Cream" : "Ganti ke tema Gelap AMOLED");
-      themeBtn.title = isDark ? "Tema: Gelap AMOLED (klik untuk Light Cream)" : "Tema: Light Cream (klik untuk Gelap AMOLED)";
+      var names = root.VPTheme.NAMES || { light: "Terang (Liquid Glass)", dark: "Gelap (Midnight Glass)" };
+      var curName = isDark ? names.dark : names.light;
+      var nextName = isDark ? names.light : names.dark;
+      themeBtn.setAttribute("aria-label", "Ganti ke tema " + nextName);
+      themeBtn.title = "Tema: " + curName + " (klik untuk " + nextName + ")";
       var lbl = themeBtn.querySelector("span");
-      if (lbl) lbl.textContent = isDark ? "AMOLED" : "Glass";
+      if (lbl) lbl.textContent = isDark ? "Midnight" : "Glass";
     }
     if (themeBtn && root.VPTheme) {
       syncThemeBtn();
@@ -376,8 +379,9 @@
       ctx.clearRect(0, 0, w, h);
 
       var cs = root.getComputedStyle(doc.documentElement);
-      var accent = (cs.getPropertyValue("--accent") || "#6e5132").trim();
-      var mutedLine = (cs.getPropertyValue("--line-strong") || "#cdbfa9").trim();
+      var monitorBg = (cs.getPropertyValue("--monitor-bg") || "").trim();
+      var accent = monitorBg ? "#38a3ff" : (cs.getPropertyValue("--accent") || "#6e5132").trim();
+      var mutedLine = monitorBg ? "rgba(148, 163, 184, 0.44)" : (cs.getPropertyValue("--line-strong") || "#cdbfa9").trim();
       var midY = h / 2;
 
       if (!wavePeaks || !wavePeaks.length) {
@@ -610,17 +614,25 @@
       });
 
       readHistoryItems().forEach(function (h) {
+        var s = (h && h.settings && typeof h.settings === "object") ? h.settings : null;
         var metaParts = [];
-        if (h.model) metaParts.push(h.model);
+        var modelTxt = (s && (s.modelLabel || s.model)) || h.model;
+        if (modelTxt) metaParts.push(modelTxt);
+        if (s && s.backend) metaParts.push(s.backend);
+        var bytesNum = Number(h.bytes);
+        if (Number.isFinite(bytesNum) && bytesNum > 0) metaParts.push(fmtBytes(bytesNum));
         if (h.audioSec) metaParts.push("Durasi " + fmtSec(h.audioSec));
-        if (h.wallMs) metaParts.push("Proses " + (h.wallMs / 1000).toFixed(1) + " dtk");
-        if (h.req) metaParts.push(h.req + " thread");
-        if (h.ts) {
-          try { metaParts.push(new Date(h.ts).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })); } catch (e) {}
+        var elapsedNum = Number.isFinite(Number(h.elapsedMs)) ? Number(h.elapsedMs) : (Number.isFinite(Number(h.wallMs)) ? Number(h.wallMs) : NaN);
+        if (Number.isFinite(elapsedNum) && elapsedNum >= 0) metaParts.push("Proses " + (elapsedNum / 1000).toFixed(1) + " dtk");
+        var threadsTxt = (s && s.threads) || h.req;
+        if (threadsTxt) metaParts.push(threadsTxt + " thread");
+        var stamp = h.when || h.ts;
+        if (stamp) {
+          try { metaParts.push(new Date(stamp).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })); } catch (e) {}
         }
         entries.push({
           category: "history",
-          badge: h.ok === "ok" ? "Riwayat · Selesai" : "Riwayat",
+          badge: h.kind ? ("Riwayat · " + h.kind) : (h.ok === "ok" ? "Riwayat · Selesai" : "Riwayat"),
           title: h.name || "Berkas audio",
           meta: metaParts.join(" · ")
         });
@@ -774,11 +786,14 @@
     }
 
     /* ---------- 7. Sync Engine Status in Sidebar ---------- */
-    function syncEngineSidebar() {
+    function syncEngineSidebar(gpuState) {
       var el = $("sidebarEngineVal");
       if (!el) return;
       var coi = root.crossOriginIsolated ? "COI Aktif" : "COI Nonaktif";
-      var gpu = root.navigator && root.navigator.gpu ? "WebGPU Tersedia" : "CPU WASM";
+      var gpu;
+      if (gpuState === "ok") gpu = "WebGPU Tersedia";
+      else if (gpuState === "no") gpu = "CPU WASM";
+      else gpu = root.navigator && root.navigator.gpu ? "Memeriksa WebGPU" : "CPU WASM";
       el.textContent = gpu + " · " + coi;
     }
     syncEngineSidebar();
@@ -790,6 +805,7 @@
       clearWaveform: clearWaveform,
       setMobilePane: setMobilePane,
       switchWorkspace: switchWorkspace,
+      setEngineStatus: syncEngineSidebar,
       extractPeaksFromFloat32: extractPeaksFromFloat32,
       extractPeaksChunked: extractPeaksChunked
     };

@@ -157,13 +157,6 @@ function box(type) {
   return out;
 }
 function zeros(n) { var a = []; for (var i = 0; i < n; i++) a.push(0); return a; }
-function cat(list) {
-  var n = 0, i;
-  for (i = 0; i < list.length; i++) n += list[i].length;
-  var out = new Uint8Array(n), o = 0;
-  for (i = 0; i < list.length; i++) { out.set(list[i], o); o += list[i].length; }
-  return out;
-}
 var SR_TABLE = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
 function makeAsc(sr, ch) {
   var idx = SR_TABLE.indexOf(sr);
@@ -322,16 +315,31 @@ function muxM4A(frames, asc, sr, opts) {
 /* ---------- Sink: tiap sink menerima Int16 stereo interleaved ---------- */
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
+var WAV_COALESCE_BYTES = 4 * 1024 * 1024;
+
 function wavSink(sr) {
-  var chunks = [], frames = 0;
+  var blobs = [], pending = [], pendingBytes = 0, frames = 0;
+  function flushPending() {
+    if (!pending.length) return;
+    blobs.push(new Blob(pending));
+    pending = [];
+    pendingBytes = 0;
+  }
   return {
-    push: async function (i16) { chunks.push(i16.slice()); frames += i16.length >> 1; },
+    push: async function (i16) {
+      if (!i16 || !i16.length) return;
+      pending.push(i16);
+      pendingBytes += i16.byteLength;
+      frames += i16.length >> 1;
+      if (pendingBytes >= WAV_COALESCE_BYTES) flushPending();
+    },
     finish: async function () {
-      var b = new Blob([wavHeader(frames, sr)].concat(chunks), { type: "audio/wav" });
-      chunks = [];
+      flushPending();
+      var b = new Blob([wavHeader(frames, sr)].concat(blobs), { type: "audio/wav" });
+      blobs = []; pending = []; pendingBytes = 0;
       return b;
     },
-    abort: function () { chunks = []; }
+    abort: function () { blobs = []; pending = []; pendingBytes = 0; }
   };
 }
 
@@ -603,8 +611,7 @@ async function run(opts) {
   var feedOpts = Object.assign({}, opts, { trimStartSamples: trimStart, outputSamples: outputTotal,
     fadeInSamples: Math.max(0, Math.round(opts.fadeInSamples || 0)),
     fadeOutSamples: Math.max(0, Math.round(opts.fadeOutSamples || 0)) });
-  var simpleVocal = trimStart === 0 && trimEnd === 0
-    && (opts.vocalGain == null || Number(opts.vocalGain) === 1)
+  var simpleVocal = (opts.vocalGain == null || Number(opts.vocalGain) === 1)
     && !(Number(opts.originalGain) > 0)
     && !(opts.fadeInSamples || opts.fadeOutSamples);
 
