@@ -582,14 +582,20 @@
       Array.prototype.forEach.call(resultRows, function (li, idx) {
         var title = (li.querySelector(".result-item-title") || {}).textContent || ("Hasil Vokal #" + (idx + 1));
         var meta = (li.querySelector(".result-item-meta") || {}).textContent || "";
-        var playBtn = li.querySelector(".track-actions button:first-child");
-        var dlBtn = li.querySelector(".track-actions button:nth-child(2)");
+        var dlBtn = li.querySelector('.track-actions button[data-action="download"]') || li.querySelector(".track-actions button");
         entries.push({
           category: "session",
           badge: "Hasil Vokal",
           title: title.trim(),
           meta: meta.trim(),
-          onPlay: playBtn ? function () { openResultsPanel({ scroll: true, panel: "result" }); playBtn.click(); } : null,
+          onPlay: function () {
+            openResultsPanel({ scroll: true, panel: "result" });
+            if (root.VPStudioHost && typeof root.VPStudioHost.playPiece === "function") {
+              root.VPStudioHost.playPiece(idx);
+            } else if ($("abVocal")) {
+              $("abVocal").click();
+            }
+          },
           onDownload: dlBtn ? function () { dlBtn.click(); } : null
         });
       });
@@ -801,6 +807,7 @@
     /* ---------- 8. Public Studio API ---------- */
     root.VPStudio = {
       openResultsPanel: openResultsPanel,
+      syncDock: syncDockVisibility,
       setWaveformSource: setWaveformSource,
       clearWaveform: clearWaveform,
       setMobilePane: setMobilePane,

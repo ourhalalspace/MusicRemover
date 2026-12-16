@@ -1999,11 +1999,9 @@ function renderList() {
     meta.textContent = "RTF " + num(rec.rtf, 2) + " · " + mb(rec.bytes)
       + (rec.storage === "OPFS" ? " · OPFS" : (rec.storage === "IndexedDB" ? " · IndexedDB" : " · di memori"));
     var row = document.createElement("div"); row.className = "track-actions";
-    var play = document.createElement("button"); play.type = "button"; play.className = "ghost"; play.textContent = "Putar vokal"; play.setAttribute("aria-label", "Putar vokal bagian " + rec.n);
-    play.onclick = function () { playRec(rec); };
-    var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Unduh WAV"; dl.setAttribute("aria-label", "Unduh WAV bagian " + rec.n);
+    var dl = document.createElement("button"); dl.type = "button"; dl.className = "ghost"; dl.textContent = "Unduh WAV"; dl.setAttribute("data-action", "download"); dl.setAttribute("aria-label", "Unduh WAV bagian " + rec.n);
     dl.onclick = function () { downloadRec(rec, "vokal"); };
-    row.appendChild(play); row.appendChild(dl);
+    row.appendChild(dl);
     li.appendChild(head); li.appendChild(meta); li.appendChild(row);
     ul.appendChild(li);
   });
@@ -2897,7 +2895,10 @@ function releaseSourceBuffers(src) {
 async function checkStorageHeadroom(estimatedBytes, label) {
   try {
     if (!navigator.storage || typeof navigator.storage.estimate !== "function") return true;
-    var est = await navigator.storage.estimate();
+    var est = await Promise.race([
+      navigator.storage.estimate(),
+      new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 2000); })
+    ]);
     if (!est || !(est.quota > 0)) return true;
     var used = Math.max(0, est.usage || 0);
     var free = Math.max(0, est.quota - used);
@@ -2928,9 +2929,9 @@ function downloadBlob(blob, name) {
 }
 async function playableBlob(rec) {
   var blob = await blobOf(rec);
-  /* 10.23.3: Salin OPFS ke ArrayBuffer hanya untuk berkas kecil (<= 48 MB).
-     Untuk berkas besar di Safari iOS, hindari salinan penuh ke RAM agar tab tidak kehabisan memori/refresh. */
-  var copyLimit = IS_MOBILE ? (24 * 1024 * 1024) : (48 * 1024 * 1024);
+  /* Salin OPFS ke ArrayBuffer agar <audio> Safari iOS tidak macet pada File/Blob OPFS mentah.
+     Batas 64 MB di mobile mencakup ~6 menit WAV stereo 44,1 kHz (hanya 1 audioUrl aktif). */
+  var copyLimit = IS_MOBILE ? (64 * 1024 * 1024) : (128 * 1024 * 1024);
   if (rec && rec.opfs && blob.size > 0 && blob.size <= copyLimit) {
     try {
       var ab = await blob.arrayBuffer();
@@ -4451,6 +4452,9 @@ async function runGo(resume) {
     + (runBd.wall > 0 ? ". Rincian: " + bdText(runBd) + "." : "");
   setBusy(false);
   renderList();
+  if (pieces.length && !batchBusy && typeof preloadVocalPlayer === "function") {
+    preloadVocalPlayer(pieces[0]);
+  }
 }
 $("go").onclick = function () { return runGo(false); };
 $("resume").onclick = function () { return runGo(true); };
@@ -4720,6 +4724,7 @@ function initExport() {
   [["wav", "WAV 16-bit 44,1 kHz (PCM tanpa kompresi)"], ["mp3", "MP3 (kompresi lossy · siap offline)"]].forEach(function (a) {
     var o = document.createElement("option"); o.value = a[0]; o.textContent = a[1]; fx.appendChild(o);
   });
+  fx.value = "wav";
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(XKEY) || "null"); } catch (e) {}
   function applySaved() {
@@ -5128,6 +5133,7 @@ $("xgo").onclick = async function () {
   if (n > 1 && !confirm("Akan mengunduh " + n + " file berurutan. Browser mungkin meminta izin unduhan berganda. Lanjut?")) return;
   exportBusy = true; exportStop = false;
   setErr(null); updateExportUi();
+  $("xst").textContent = "Menyiapkan ekspor " + f.toUpperCase() + "…";
   await checkStorageHeadroom(xs.outputSamples * 4, "Ekspor audio");
   var base = audioBaseName();
   var made = 0;
@@ -5292,7 +5298,9 @@ function updateSteps() {
 function updateConditionalCards() {
   var show = pieces.length > 0;
   var rc = $("resultCard"), ec = $("exportCard");
-  if (rc.hidden === show) { rc.hidden = !show; ec.hidden = !show; }
+  if (rc && rc.hidden !== !show) rc.hidden = !show;
+  if (ec && ec.hidden !== !show) ec.hidden = !show;
+  if (window.VPStudio && typeof window.VPStudio.syncDock === "function") window.VPStudio.syncDock();
   if (!show) { flowScrolled = false; return; }
   if (!flowScrolled && !batchBusy && !isTypingTarget(document.activeElement)) {
     flowScrolled = true;
@@ -6196,7 +6204,11 @@ var abOrigErrHandler = null;
 function clearAbOrigErr() {
   if (abOrigErrHandler) { player.removeEventListener("error", abOrigErrHandler); abOrigErrHandler = null; }
 }
-function seekWhenReady(t, play, token) {
+function showAbHint(msg) {
+  if ($("abNote")) $("abNote").textContent = msg;
+  setStatus(msg);
+}
+function seekWhenReady(t, play, token, alreadyStartedPlay) {
   var go = function () {
     if (token !== abSwitchToken) return;
     if (isFinite(t) && t > 0) {
@@ -6205,28 +6217,61 @@ function seekWhenReady(t, play, token) {
     }
     applyRate();
     updateAbTimeNote();
-    if (play) {
+    if (play && !alreadyStartedPlay && player.paused) {
       var pr = player.play();
       if (pr && pr.catch) pr.catch(function (e) {
         if (token !== abSwitchToken) return;
-        if (isPlayGestureErr(e)) setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis.");
+        if (isPlayGestureErr(e)) showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis.");
       });
     }
   };
   if (player.readyState >= 1) go();
   else player.addEventListener("loadedmetadata", go, { once: true });
 }
+async function preloadVocalPlayer(rec) {
+  if (!rec || !abAvailable()) return;
+  if (player.getAttribute("src") && !player.paused) return;
+  var token = ++abSwitchToken;
+  try {
+    var idx = pieces.indexOf(rec);
+    var blob = await playableBlob(rec);
+    if (token !== abSwitchToken || pieces.indexOf(rec) < 0) return;
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    audioUrl = URL.createObjectURL(blob);
+    abVocalRec = rec;
+    curRecIdx = idx >= 0 ? idx : 0;
+    abMode = "vocal";
+    clearAbOrigErr();
+    player.src = audioUrl;
+    player.load();
+    applyRate();
+    paintAb();
+  } catch (e) {}
+}
+function startPlaySync(token) {
+  applyRate();
+  try {
+    var pr = player.play();
+    if (pr && pr.catch) {
+      pr.catch(function (e) {
+        if (token !== abSwitchToken) return;
+        if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis."); }
+        else setErr(e);
+      });
+    }
+    return true;
+  } catch (e) {
+    if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis."); }
+    else setErr(e);
+    return false;
+  }
+}
 async function abSwitch(to) {
   if (!abAvailable()) return;
   var token = ++abSwitchToken;
   if (abMode === to && player.getAttribute("src")) {
     if (player.paused) {
-      applyRate();
-      try { await player.play(); setErr(null); }
-      catch (e) {
-        if (isPlayGestureErr(e)) { setErr(null); setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis."); }
-        else setErr(e);
-      }
+      startPlaySync(token);
     }
     paintAb();
     return;
@@ -6245,11 +6290,14 @@ async function abSwitch(to) {
       };
       player.addEventListener("error", abOrigErrHandler, { once: true });
       player.load();
-      seekWhenReady(abs, wasPlaying, token);
+      var startedOrig = wasPlaying ? startPlaySync(token) : false;
+      seekWhenReady(abs, wasPlaying, token, startedOrig);
     } else {
       var loc = VPC.locatePiece(pieces, abs), rec = pieces[loc.index];
       curRecIdx = loc.index; abMode = "vocal";
-      if (abVocalRec !== rec || !audioUrl) {
+      var hasCachedUrl = (abVocalRec === rec && !!audioUrl);
+      if (!hasCachedUrl) {
+        if ($("abNote")) $("abNote").textContent = "Menyiapkan audio hasil vokal…";
         var blob = await playableBlob(rec);
         if (token !== abSwitchToken) return;
         if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -6258,12 +6306,13 @@ async function abSwitch(to) {
       }
       player.src = audioUrl;
       player.load();
-      seekWhenReady(loc.offset, wasPlaying, token);
+      var startedVocal = (wasPlaying && hasCachedUrl) ? startPlaySync(token) : false;
+      seekWhenReady(loc.offset, wasPlaying, token, startedVocal);
     }
     setErr(null);
   } catch (e) {
     if (token !== abSwitchToken) return;
-    if (isPlayGestureErr(e)) { setErr(null); setStatus("Audio siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis."); }
+    if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis."); }
     else setErr(e);
   }
   paintAb();
@@ -6293,6 +6342,12 @@ window.VPStudioHost = {
       isPlaying: !player.paused && !player.ended,
       hasMultiChunk: pieces.length > 1
     };
+  },
+  playPiece: function (idx) {
+    var rec = pieces[idx] || pieces[0];
+    if (!rec) return false;
+    playRec(rec);
+    return true;
   },
   seekToAbsolute: function (absSec) {
     absSec = Math.max(0, Number(absSec) || 0);
