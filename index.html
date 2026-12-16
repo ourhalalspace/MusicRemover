@@ -906,6 +906,8 @@ var SR = 44100;
 var $ = function (id) { return document.getElementById(id); };
 var IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")
   || (/MacIntel/.test(navigator.platform || "") && (navigator.maxTouchPoints || 0) > 1);
+var DEV_MEM_GB = Number(navigator.deviceMemory || 0);
+var IS_LOW_RAM_MOBILE = IS_MOBILE && (!DEV_MEM_GB || DEV_MEM_GB <= 4);
 var PIECE = (IS_MOBILE ? 60 : 120) * SR;
 /* Jendela inferensi internal tetap 15 detik untuk mengendalikan puncak memori.
    Pilihan di UI mengatur ukuran hasil vokal yang disimpan, bukan mengubah model. */
@@ -953,6 +955,8 @@ function restoreProcessSettings() {
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(PROCESS_SETTINGS_KEY) || "null"); } catch (e) {}
   var defaultKimMode = (navigator.hardwareConcurrency || 4) >= 4 ? "wasm-ext-4" : "wasm-ext-2";
+  var defaultSpDepth = IS_LOW_RAM_MOBILE ? "2" : "3";
+  var defaultUvrDepth = (!IS_MOBILE && (!DEV_MEM_GB || DEV_MEM_GB >= 8)) ? "3" : "2";
   if (saved) {
     if (saved.model != null && typeof modelEl !== "undefined" && modelEl) {
       for (var mi = 0; mi < MODELS.length; mi++) {
@@ -970,9 +974,10 @@ function restoreProcessSettings() {
     uvrPipePref = saved.uvrPipe != null ? String(saved.uvrPipe) !== "0" : !IS_MOBILE;
     spPipeEl.checked = spPipePref;
     if (uvrPipeEl) uvrPipeEl.checked = uvrPipePref;
-    if (uvrDepthEl && ["2", "3"].indexOf(String(saved.uvrDepth)) >= 0) uvrDepthEl.value = String(saved.uvrDepth);
-    else if (IS_MOBILE && uvrDepthEl) uvrDepthEl.value = "2";
-    if (["2", "3"].indexOf(String(saved.spDepth)) >= 0) spDepthEl.value = String(saved.spDepth);
+    if (uvrDepthEl) {
+      uvrDepthEl.value = ["2", "3"].indexOf(String(saved.uvrDepth)) >= 0 ? String(saved.uvrDepth) : defaultUvrDepth;
+    }
+    spDepthEl.value = ["2", "3"].indexOf(String(saved.spDepth)) >= 0 ? String(saved.spDepth) : defaultSpDepth;
     if (kimModeEl) {
       kimModeEl.value = ["wasm-ext-4", "wasm-ext-2", "webgpu-force"].indexOf(String(saved.kimMobileMode)) >= 0
         ? String(saved.kimMobileMode) : defaultKimMode;
@@ -981,11 +986,14 @@ function restoreProcessSettings() {
     $("pcsel").value = "1";
     uvrPipePref = false;
     if (uvrPipeEl) uvrPipeEl.checked = false;
-    if (uvrDepthEl) uvrDepthEl.value = "2";
+    if (uvrDepthEl) uvrDepthEl.value = defaultUvrDepth;
+    spDepthEl.value = defaultSpDepth;
     if (kimModeEl) kimModeEl.value = defaultKimMode;
   } else {
     uvrPipePref = true;
     if (uvrPipeEl) uvrPipeEl.checked = true;
+    if (uvrDepthEl) uvrDepthEl.value = defaultUvrDepth;
+    spDepthEl.value = defaultSpDepth;
     if (kimModeEl) kimModeEl.value = defaultKimMode;
   }
 }
@@ -2076,10 +2084,24 @@ function getDspPool() {
   }
   return dspPool;
 }
+var dspPoolIdleTimer = 0;
+function cancelDspPoolIdleDispose() {
+  if (dspPoolIdleTimer) { clearTimeout(dspPoolIdleTimer); dspPoolIdleTimer = 0; }
+}
 function disposeDspPool(reason) {
+  cancelDspPoolIdleDispose();
   if (dspPool) {
     try { dspPool.dispose(reason || "dispose"); } catch (e) {}
   }
+}
+function scheduleDspPoolIdleDispose(delayMs) {
+  cancelDspPoolIdleDispose();
+  if (!dspPool) return;
+  var ms = delayMs > 0 ? delayMs : (IS_MOBILE ? 15000 : 45000);
+  dspPoolIdleTimer = setTimeout(function () {
+    dspPoolIdleTimer = 0;
+    if (!anyBusy()) disposeDspPool("idle-after-run");
+  }, ms);
 }
 var workerInitKey = "";
 function killWorker() {
@@ -4267,8 +4289,9 @@ async function runUvrPiecePipelined(o) {
   }
 }
 
-async function runGo(resume) {
+async function runGo(resume, _autoRetry) {
   if (!source || busy) return;
+  cancelDspPoolIdleDispose();
   stopFlag = false;
   if (!worker || !loadedKey || loadedKey.split("|")[0] !== currentModel().id || loadedKey.split("|")[1] !== String(effectiveThreads(currentModel())) || loadedKey.split("|")[2] !== effectiveGpuFlag(currentModel())) {
     /* Pilihan model dan thread pengguna dipakai apa adanya; model diambil dari cache browser bila ada. */
@@ -4460,6 +4483,17 @@ async function runGo(resume) {
     killWorker();
     if (gpuFailed) {
       gpuEl.checked = false; saveProcessSettings(); paintGpu();
+      if (!stopFlag && !batchStop && !batchBusy && !_autoRetry) {
+        if (pieces.length > 0) {
+          resumeInfo = { name: source.name, samples: source.samples, model: model.id, threads: threadEl.value, piece: PIECE, next: pieces.length };
+        }
+        setErr(null);
+        appendWarn("WebGPU terputus di tengah proses; otomatis melanjutkan dengan WASM agar hasil tetap selesai.");
+        setStatus("WebGPU terputus; otomatis beralih ke WASM dan melanjutkan proses…");
+        if (hardCancelTimer) { clearTimeout(hardCancelTimer); hardCancelTimer = 0; hardCancelTarget = null; }
+        setBusy(false);
+        return runGo(pieces.length > 0, true);
+      }
       appendWarn("WebGPU gagal saat inferensi, jadi saklar dimatikan otomatis. Tekan Lanjutkan atau Proses lagi untuk memakai WASM.");
     }
   }
@@ -4499,6 +4533,7 @@ async function runGo(resume) {
     + (runBd.wall > 0 ? ". Rincian: " + bdText(runBd) + "." : "");
   setBusy(false);
   renderList();
+  if (!batchBusy) scheduleDspPoolIdleDispose();
   if (pieces.length && !batchBusy && typeof preloadVocalPlayer === "function") {
     preloadVocalPlayer(pieces[0]);
   }
@@ -5227,8 +5262,10 @@ $("pccustom").onchange = function () { saveProcessSettings(); applyPiece(); };
 $("pccustom").oninput = function () { saveProcessSettings(); applyPiece(); };
 document.addEventListener("visibilitychange", function () {
   if (document.hidden && (busy || exportBusy || batchBusy)) {
-    appendWarn("Tab masuk background. Safari dapat menangguhkan tab; biarkan halaman tetap terbuka dan jangan kunci layar sampai proses selesai.");
-    setStatus("Tab sedang di background. Proses tidak dijamin berjalan jika Safari menangguhkan halaman.");
+    appendWarn("Tab masuk background. Browser mobile dapat menangguhkan tab; biarkan halaman tetap terbuka dan jangan kunci layar sampai proses selesai.");
+    setStatus("Tab sedang di background. Proses tidak dijamin berjalan jika browser menangguhkan halaman.");
+  } else if (document.hidden && IS_MOBILE && !anyBusy()) {
+    disposeDspPool("mobile-background-idle");
   } else if (!document.hidden && !(busy || exportBusy || batchBusy)) {
     var curSt = ($("st").textContent || "").trim();
     if (!curSt || curSt.indexOf("Tab sedang di background") === 0) {

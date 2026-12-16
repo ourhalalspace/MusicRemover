@@ -197,10 +197,12 @@ async function onInit(m, mySeq) {
   self.postMessage(info);
 }
 
+var mdxScratch = null;
 async function dropSessions() {
   var old = sessions;
   sessions = [];
   chunkCache = null;
+  mdxScratch = null;
   seqLoadState = null;
   for (var i = 0; i < old.length; i++) {
     try { await old[i].session.release(); } catch (e) {}
@@ -555,7 +557,7 @@ async function onWarmSp(m, mySeq) {
       try {
         res = await sess.run({ [sess.inputNames[0]]: input });
         outT = res[sess.outputNames[0]];
-        if (outT) { var warmData = outT.data; warmData = null; }
+        if (outT) { void outT.data; }
       } catch (e) {
         note = "Pemanasan gagal (" + ((e && e.message) || e) + "); sesi tetap dipakai.";
       } finally {
@@ -581,10 +583,20 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
   var session = sessions[0].session;
   var runId = m.runId | 0;
   var cacheBytes = chunkCache ? (chunkCache.l.byteLength + chunkCache.r.byteLength) : 0;
-  /* Reuse buffer kerja antar-chunk (hemat alokasi 10-14 MB/chunk & kurangi GC pause di iOS Safari). */
-  var xL = new Float32Array(cfg.CH);
-  var xR = new Float32Array(cfg.CH);
-  var inp = new Float32Array(4 * cfg.F * cfg.T);
+  /* Reuse buffer kerja lintas jendela 15 dtk & antar-chunk (hemat ratusan MB alokasi & GC pause di HP/PC). */
+  var inpLen = 4 * cfg.F * cfg.T;
+  if (!mdxScratch || mdxScratch.ch !== cfg.CH || mdxScratch.inpLen !== inpLen) {
+    mdxScratch = {
+      ch: cfg.CH,
+      inpLen: inpLen,
+      xL: new Float32Array(cfg.CH),
+      xR: new Float32Array(cfg.CH),
+      inp: new Float32Array(inpLen)
+    };
+  }
+  var xL = mdxScratch.xL;
+  var xR = mdxScratch.xR;
+  var inp = mdxScratch.inp;
   var lastChunkVocalMs = 0;
   for (var i = i0; i <= i1; i++) {
     checkCancel();
@@ -643,10 +655,13 @@ async function runMdxRange(L, R, bufStart, outStart, outLen, note, m) {
         try { tensor.dispose(); } catch (e) {}
         res = null; ot = null;
       }
-      if (isMobile && currentBackend === "webgpu" && i < i1) {
-        /* Pacing adaptif Safari/Metal: cepat (4 md) saat GPU dingin, naik ke 10-20 md hanya saat beban/panas meningkat. */
-        var paceMs = lastChunkVocalMs >= 800 ? 20 : (lastChunkVocalMs >= 350 ? 10 : 4);
-        await new Promise(function (resolve) { setTimeout(resolve, paceMs); });
+      if (currentBackend === "webgpu" && i < i1) {
+        /* Pacing adaptif WebGPU: cepat (4 md) saat GPU HP dingin, naik saat beban/panas meningkat (iOS Metal & Android Vulkan),
+           serta jeda singkat 8 md pada iGPU desktop lambat (>1,5 dtk/chunk) agar driver GPU tidak TDR. */
+        var paceMs = isMobile
+          ? (lastChunkVocalMs >= 1400 ? 32 : (lastChunkVocalMs >= 800 ? 20 : (lastChunkVocalMs >= 350 ? 10 : 4)))
+          : (lastChunkVocalMs >= 1500 ? 8 : 0);
+        if (paceMs > 0) await new Promise(function (resolve) { setTimeout(resolve, paceMs); });
       }
     }
     var segAbs = i * cfg.GEN;
