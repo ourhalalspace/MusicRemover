@@ -41,13 +41,9 @@
     }
     return { left: left, right: right, frames: frames, splits: splits, mag: mag, stftMs: stftMs };
   }
-  /* left/right: { real, imag, frames, bins } dari analyze; v dan g: Float32Array keluaran model. n: panjang masukan PCM. */
-  function synthesize(left, right, frames, splits, vData, guideData, n) {
-    var Dsp = dsp();
-    var win = Dsp.hannPeriodic(N);
+  function applyMask(left, right, frames, splits, vData, guideData) {
     var hasGuide = guideData != null;
     if (hasGuide && vData.length !== guideData.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
-    var t0 = performance.now();
     for (var ch = 0; ch < 2; ch++) {
       var sp = ch === 0 ? left : right;
       var spRe = sp.real, spIm = sp.imag, bins = sp.bins;
@@ -74,6 +70,10 @@
         for (var f3 = 1024; f3 < bins; f3++) { spRe[sb + f3] = 0; spIm[sb + f3] = 0; }
       }
     }
+  }
+  function istftTrim(left, right, frames, n) {
+    var Dsp = dsp();
+    var win = Dsp.hannPeriodic(N);
     var yL, yR;
     if (Dsp.istftCenterFalseStereo) {
       var ys = Dsp.istftCenterFalseStereo(left.real, left.imag, right.real, right.imag, frames, N, HOP, win);
@@ -82,14 +82,21 @@
       yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, HOP, win);
       yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, HOP, win);
     }
-    var istftMs = performance.now() - t0;
     var outL = new Float32Array(n), outR = new Float32Array(n);
     var copyN = Math.min(n, yL.length, yR.length);
     outL.set(yL.subarray(0, copyN));
     outR.set(yR.subarray(0, copyN));
-    return { l: outL, r: outR, istftMs: istftMs, outSamples: copyN };
+    return { l: outL, r: outR, outSamples: copyN };
   }
-  var api = { analyze: analyze, synthesize: synthesize };
+  /* left/right: { real, imag, frames, bins } dari analyze; v dan g: Float32Array keluaran model. n: panjang masukan PCM. */
+  function synthesize(left, right, frames, splits, vData, guideData, n) {
+    var t0 = performance.now();
+    applyMask(left, right, frames, splits, vData, guideData);
+    var out = istftTrim(left, right, frames, n);
+    out.istftMs = performance.now() - t0;
+    return out;
+  }
+  var api = { analyze: analyze, applyMask: applyMask, istftTrim: istftTrim, synthesize: synthesize };
   root.SpStages = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

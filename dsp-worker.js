@@ -3,7 +3,7 @@
    Tanpa keadaan audio (stateless): aman dipakai ulang antar-PIECE dan antar-berkas dalam satu sesi model.
    Buffer besar dipindah (transfer), bukan disalin. Setiap balasan membawa id pesan. */
 var _wq = ""; try { _wq = new URL(self.location.href).search || ""; } catch (e) {}
-var _qv = _wq || "?v=1321";
+var _qv = _wq || "?v=101";
 importScripts("dsp.js" + _qv, "spleeter-stages.js" + _qv);
 /* Diagnostik saja: jam epoch Worker (timeOrigin + now) untuk memisahkan biaya pesan dari biaya hitung. */
 function epochNow() {
@@ -39,13 +39,14 @@ function packStereoI16(l, r, from, reqLen) {
   return { i16: i16, wrote: n, peak: peak, clipped: clipped, samples: n };
 }
 self.onmessage = function (ev) {
-  var m = ev.data;
-  if (!m) return;
+  var m = ev ? ev.data : null;
+  if (!m || typeof m !== "object" || typeof m.op !== "string") return;
   var wIn = epochNow();
   try {
     if (m.op === "ping") {
       self.postMessage({ op: "ping", id: m.id, wBoot: BOOT_EPOCH, wIn: wIn, wOut: epochNow() });
     } else if (m.op === "stft") {
+      if (!m.l || !m.r) throw new Error("Payload stft tidak lengkap.");
       var L = m.l instanceof Float32Array ? m.l : new Float32Array(m.l);
       var R = m.r instanceof Float32Array ? m.r : new Float32Array(m.r);
       var a = SpStages.analyze(L, R);
@@ -56,6 +57,7 @@ self.onmessage = function (ev) {
       };
       self.postMessage(out, [a.mag.buffer, a.left.real.buffer, a.left.imag.buffer, a.right.real.buffer, a.right.imag.buffer]);
     } else if (m.op === "istft") {
+      if (!m.lRe || !m.lIm || !m.rRe || !m.rIm) throw new Error("Payload istft tidak lengkap.");
       var left = { real: m.lRe, imag: m.lIm, frames: m.frames, bins: m.bins };
       var right = { real: m.rRe, imag: m.rIm, frames: m.frames, bins: m.bins };
       var y = SpStages.synthesize(left, right, m.frames, m.splits, m.mask || m.v, m.mask ? null : m.g, m.n);
@@ -66,6 +68,7 @@ self.onmessage = function (ev) {
         self.postMessage({ op: "istft", id: m.id, l: y.l, r: y.r, istftMs: y.istftMs, outSamples: y.outSamples, wIn: wIn, wOut: epochNow() }, [y.l.buffer, y.r.buffer]);
       }
     } else if (m.op === "mdxStft") {
+      if (!m.cfg || !m.l || !m.r) throw new Error("Payload mdxStft tidak lengkap.");
       var cfg = m.cfg;
       var pack = getMdxPack(cfg);
       var xL = m.l instanceof Float32Array ? m.l : new Float32Array(m.l);
@@ -81,6 +84,7 @@ self.onmessage = function (ev) {
       var stftMs = performance.now() - t0;
       self.postMessage({ op: "mdxStft", id: m.id, inp: inp, stftMs: stftMs, wIn: wIn, wOut: epochNow() }, [inp.buffer]);
     } else if (m.op === "mdxIstft") {
+      if (!m.cfg || !m.spec) throw new Error("Payload mdxIstft tidak lengkap.");
       var cfg2 = m.cfg;
       var pack2 = getMdxPack(cfg2);
       var spec = m.spec instanceof Float32Array ? m.spec : new Float32Array(m.spec);

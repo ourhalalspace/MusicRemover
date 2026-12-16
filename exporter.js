@@ -22,6 +22,41 @@ function wavHeader(frames, sr) {
   return buf;
 }
 
+async function inspectWavPiece(blob, expectedSamples) {
+  if (!(blob instanceof Blob) || blob.size < HEAD) return { ok: false };
+  var headLen = Math.min(blob.size, 256);
+  var buf = await blob.slice(0, headLen).arrayBuffer();
+  var v = new DataView(buf);
+  function tag(o) {
+    return String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
+  }
+  if (tag(0) !== "RIFF" || tag(8) !== "WAVE") return { ok: false };
+  var pos = 12, fmtOk = false, dataOffset = -1, dataSize = 0;
+  while (pos + 8 <= headLen) {
+    var id = tag(pos);
+    var sz = v.getUint32(pos + 4, true);
+    var body = pos + 8;
+    if (id === "fmt ") {
+      if (sz < 16 || body + 16 > headLen) return { ok: false };
+      var audioFmt = v.getUint16(body, true);
+      var channels = v.getUint16(body + 2, true);
+      var sampleRate = v.getUint32(body + 4, true);
+      var bitsPerSample = v.getUint16(body + 14, true);
+      if (audioFmt !== 1 || channels !== 2 || sampleRate !== SR_IN || bitsPerSample !== 16) return { ok: false };
+      fmtOk = true;
+    } else if (id === "data") {
+      dataOffset = body;
+      dataSize = sz;
+      break;
+    }
+    pos = body + sz + (sz & 1);
+  }
+  if (!fmtOk || dataOffset < 0) return { ok: false };
+  var needBytes = (expectedSamples | 0) * 4;
+  if (needBytes <= 0 || dataSize < needBytes || dataOffset + needBytes > blob.size) return { ok: false };
+  return { ok: true, dataOffset: dataOffset, dataSize: dataSize };
+}
+
 /* Stateful windowed-sinc low-pass resampler for stereo Int16.
    A Blackman-windowed sinc suppresses frequencies above the new Nyquist
    frequency before decimation. The 16-frame tail is carried across chunks. */
@@ -318,7 +353,7 @@ function mp3Sink(host, sr, kbps) {
     });
   }
   var ready = call({ op: "init", sr: sr, kbps: kbps }).catch(function (e) {
-    throw new Error("Encoder MP3 gagal dimuat. Butuh internet untuk memuat lamejs sekali. " + e.message);
+    throw new Error("Encoder MP3 lokal gagal dimuat. Pastikan berkas lib/lame.min.js tersedia atau muat ulang aplikasi. " + e.message);
   });
   /* Cegah unhandled promise rejection jika proses dibatalkan sebelum push() pertama. */
   ready.catch(function () {});
@@ -359,6 +394,19 @@ async function aacSupportedBitrates(sr, candidates) {
     if (await aacSupported(sr || SR_IN, sorted[i])) out.push(sorted[i]);
   }
   return out;
+}
+
+async function aacProbeSummary(sr, candidates) {
+  var sampleRate = sr || SR_IN;
+  var hasWebCodecs = typeof AudioEncoder !== "undefined" && typeof AudioData !== "undefined";
+  var rates = hasWebCodecs ? await aacSupportedBitrates(sampleRate, candidates) : [];
+  return {
+    hasWebCodecs: hasWebCodecs,
+    codec: "mp4a.40.2",
+    sampleRate: sampleRate,
+    supportedBitrates: rates,
+    supported: rates.length > 0
+  };
 }
 
 function aacSink(sr, kbps) {
@@ -565,18 +613,26 @@ async function run(opts) {
     var s0 = k * segFrames, s1 = Math.min(outputTotal, s0 + segFrames);
     var name = opts.nameFor(k, nSeg, ext);
     var blob;
+    var fastWavUsed = false;
     if (opts.fmt === "wav" && outSr === SR_IN && simpleVocal) {
       var src0 = trimStart + s0, src1 = trimStart + s1;
       var parts = [wavHeader(s1 - s0, SR_IN)];
+      var fastValid = true;
       for (i = 0; i < pieces.length; i++) {
         var a = Math.max(src0, starts[i]), b = Math.min(src1, starts[i] + pieces[i].samples);
         if (b <= a) continue;
         var pb = await pieces[i].getBlob();
-        parts.push(pb.slice(HEAD + (a - starts[i]) * 4, HEAD + (b - starts[i]) * 4));
+        var info = await inspectWavPiece(pb, pieces[i].samples);
+        if (!info || !info.ok) { fastValid = false; break; }
+        parts.push(pb.slice(info.dataOffset + (a - starts[i]) * 4, info.dataOffset + (b - starts[i]) * 4));
       }
-      blob = new Blob(parts, { type: "audio/wav" });
-      if (opts.onProgress) opts.onProgress(k, nSeg, 1, "");
-    } else {
+      if (fastValid) {
+        blob = new Blob(parts, { type: "audio/wav" });
+        fastWavUsed = true;
+        if (opts.onProgress) opts.onProgress(k, nSeg, 1, "");
+      }
+    }
+    if (!fastWavUsed) {
       var sink = opts.fmt === "wav" ? wavSink(outSr)
         : opts.fmt === "mp3" ? mp3Sink(opts, SR_IN, opts.kbps)
         : aacSink(SR_IN, opts.kbps);
@@ -598,7 +654,7 @@ async function run(opts) {
 
 var api = {
   wavHeader: wavHeader, makeResampler: makeResampler, resampleFloat: resampleFloat, muxM4A: muxM4A, makeAsc: makeAsc,
-  aacSupported: aacSupported, aacSupportedBitrates: aacSupportedBitrates, bytesPerSec: bytesPerSec, run: run, preview: preview, encodeAac: encodeAac,
+  aacSupported: aacSupported, aacSupportedBitrates: aacSupportedBitrates, aacProbeSummary: aacProbeSummary, bytesPerSec: bytesPerSec, run: run, preview: preview, encodeAac: encodeAac,
   trakBox: trakBox, trakBoxEx: trakBoxEx, AAC_PRIMING: AAC_PRIMING, normalizeAac: normalizeAac, box: box, u32: u32, str4: str4, SR_IN: SR_IN
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;

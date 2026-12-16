@@ -13,15 +13,14 @@ var CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 var PRECACHE_STATIC = [
   "./", "index.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
-  "styles/fonts.css",
   "fonts/outfit-latin-wght-normal.woff2", "fonts/fraunces-latin-wght-normal.woff2",
-  "fonts/fraunces-latin-wght-italic.woff2", "fonts/jetbrains-mono-latin-wght-normal.woff2",
+  "fonts/jetbrains-mono-latin-wght-normal.woff2",
   "lib/lame.min.js",
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
-  "theme.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "styles/studio.css", "styles/liquid-glass.css",
-  "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "mobile.js", "convenience.js",
+  "theme.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "styles/fonts.css", "styles/studio.css", "styles/liquid-glass.css",
+  "models-config.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "mobile.js", "convenience.js",
   "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
 ];
 
@@ -55,10 +54,8 @@ async function precache() {
 
 async function dropOldCaches() {
   var keys = await caches.keys();
-  var legacyTranslatorCaches = ["vp-video-translator-models-v1", "vp-video-translator-remote-v1"];
   await Promise.all(keys.filter(function (key) {
-    return (key.indexOf(CACHE_PREFIX) === 0 && key !== CACHE_NAME)
-      || legacyTranslatorCaches.indexOf(key) !== -1;
+    return key.indexOf(CACHE_PREFIX) === 0 && key !== CACHE_NAME;
   }).map(function (key) { return caches.delete(key); }));
 }
 

@@ -224,9 +224,41 @@
     return lines.join("\n");
   }
 
+
+  /* ---------- 6. Deteksi In-App Browser & Peringatan Background ---------- */
+  function detectInAppBrowser(nav, win) {
+    nav = nav || (typeof navigator !== "undefined" ? navigator : null);
+    win = win || (typeof window !== "undefined" ? window : null);
+    var ua = (nav && nav.userAgent) || "";
+    var iso = !!(win && win.crossOriginIsolated);
+    var hasSab = typeof SharedArrayBuffer === "function" || !!(win && win.SharedArrayBuffer);
+    var hasSw = !!(nav && nav.serviceWorker);
+    var uaHint = /FBAN|FBAV|Instagram|Line\/|TikTok|BytedanceWebview|MicroMessenger|Twitter|Snapchat|; wv\)/i.test(ua);
+    var iosWebView = /iPhone|iPad|iPod/i.test(ua) && /AppleWebKit/i.test(ua) && !/Safari\//i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+    var suspected = uaHint || iosWebView;
+    var isolated = iso && hasSab;
+    return {
+      suspected: suspected,
+      isolated: isolated,
+      hasServiceWorker: hasSw,
+      shouldWarn: suspected && !isolated
+    };
+  }
+
+  function backgroundWarningText(backend, isMobile) {
+    if (backend === "webgpu") {
+      return "Tab berpindah ke latar belakang saat WebGPU aktif. iOS Safari/browser mobile dapat menangguhkan JavaScript, Worker, dan sesi WebGPU di background. Biarkan Safari tetap di layar depan agar proses lebih andal; pecahan yang sudah selesai tetap tersimpan.";
+    }
+    if (isMobile) {
+      return "Tab berpindah ke latar belakang saat pemrosesan berjalan. Browser mobile dapat menjeda proses di background; biarkan tab di layar depan agar selesai tanpa terputus. Pecahan yang sudah jadi tetap tersimpan.";
+    }
+    return "Tab berpindah ke latar belakang saat proses berjalan. Pecahan yang sudah selesai tetap aman.";
+  }
+
   var api = {
     median: median, createWakeLock: createWakeLock, estimateTime: estimateTime, estimateText: estimateText,
-    createNotifier: createNotifier, setupMediaSession: setupMediaSession, storageStatus: storageStatus
+    createNotifier: createNotifier, setupMediaSession: setupMediaSession, storageStatus: storageStatus,
+    detectInAppBrowser: detectInAppBrowser, backgroundWarningText: backgroundWarningText
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.VPMobile = api;

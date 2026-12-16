@@ -35,24 +35,67 @@
     });
   }
 
-  function extractPeaksFromFloat32(samples, bars) {
+  function extractPeaksFromFloat32(samples, bars, outPeaks) {
     bars = bars || 96;
     if (!samples || !samples.length) return null;
-    var block = Math.max(1, Math.floor(samples.length / bars));
-    var peaks = new Float32Array(bars);
+    var n = samples.length;
+    var peaks = (outPeaks instanceof Float32Array && outPeaks.length === bars) ? outPeaks : new Float32Array(bars);
     var maxP = 0.001;
     for (var i = 0; i < bars; i++) {
-      var start = i * block;
-      var end = Math.min(samples.length, start + block);
-      var step = Math.max(1, Math.floor((end - start) / 256));
-      var peak = 0;
-      for (var j = start; j < end; j += step) {
-        var v = Math.abs(samples[j]);
-        if (v > peak) peak = v;
+      var start = Math.floor((i * n) / bars);
+      var end = Math.min(n, Math.max(start + 1, Math.floor(((i + 1) * n) / bars)));
+      var lo = 0, hi = 0;
+      for (var j = start; j < end; j++) {
+        var v = samples[j];
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
       }
+      var peak = -lo > hi ? -lo : hi;
       peaks[i] = peak;
       if (peak > maxP) maxP = peak;
     }
+    for (var k = 0; k < bars; k++) peaks[k] = peaks[k] / maxP;
+    return peaks;
+  }
+
+  async function extractPeaksChunked(samples, bars, isCancelled, outPeaks) {
+    bars = bars || 96;
+    if (!samples || !samples.length) return null;
+    var n = samples.length;
+    if (n <= 2000000) return extractPeaksFromFloat32(samples, bars, outPeaks);
+    var peaks = (outPeaks instanceof Float32Array && outPeaks.length === bars) ? outPeaks : new Float32Array(bars);
+    var maxP = 0.001;
+    var sliceStartMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    var CHUNK = 1500000;
+    for (var i = 0; i < bars; i++) {
+      if (isCancelled && isCancelled()) return null;
+      var start = Math.floor((i * n) / bars);
+      var end = Math.min(n, Math.max(start + 1, Math.floor(((i + 1) * n) / bars)));
+      var lo = 0, hi = 0;
+      for (var pos = start; pos < end; pos += CHUNK) {
+        if (isCancelled && isCancelled()) return null;
+        var chunkEnd = Math.min(end, pos + CHUNK);
+        for (var j = pos; j < chunkEnd; j++) {
+          var v = samples[j];
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        }
+        var nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        if (nowMs - sliceStartMs >= 10 && chunkEnd < end) {
+          await new Promise(function (r) { setTimeout(r, 0); });
+          sliceStartMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        }
+      }
+      var peak = -lo > hi ? -lo : hi;
+      peaks[i] = peak;
+      if (peak > maxP) maxP = peak;
+      var nowBarMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      if (nowBarMs - sliceStartMs >= 10 && i + 1 < bars) {
+        await new Promise(function (r) { setTimeout(r, 0); });
+        sliceStartMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      }
+    }
+    if (isCancelled && isCancelled()) return null;
     for (var k = 0; k < bars; k++) peaks[k] = peaks[k] / maxP;
     return peaks;
   }
@@ -399,10 +442,20 @@
       /* Fast path: reuse PCM already decoded by openFile() — zero duplicate decode & zero extra RAM. */
       if (opts.pcmLeft && opts.pcmLeft.length) {
         if (lastWaveFile === fileOrBlob && lastWaveUsedPcm && wavePeaks) return;
-        waveDecodeToken += 1;
+        var pcmToken = ++waveDecodeToken;
         lastWaveFile = fileOrBlob || null;
         lastWaveUsedPcm = true;
-        wavePeaks = extractPeaksFromFloat32(opts.pcmLeft, 96);
+        if (opts.pcmLeft.length > 2000000) {
+          if (waveEmpty) {
+            waveEmpty.hidden = false;
+            waveEmpty.textContent = "Menganalisis bentuk gelombang audio…";
+          }
+          var asyncPeaks = await extractPeaksChunked(opts.pcmLeft, 96, function () { return pcmToken !== waveDecodeToken; }, wavePeaks);
+          if (pcmToken !== waveDecodeToken || !asyncPeaks) return;
+          wavePeaks = asyncPeaks;
+        } else {
+          wavePeaks = extractPeaksFromFloat32(opts.pcmLeft, 96, wavePeaks);
+        }
         if (waveEmpty) waveEmpty.hidden = true;
         drawWaveform(0);
         return;
@@ -443,7 +496,11 @@
         var decoded = await ctx.decodeAudioData(buf);
         if (token !== waveDecodeToken) return;
         waveDurationSec = decoded.duration || waveDurationSec;
-        wavePeaks = extractPeaksFromFloat32(decoded.getChannelData(0), 96);
+        var ch0 = decoded.getChannelData(0);
+        wavePeaks = ch0.length > 2000000
+          ? await extractPeaksChunked(ch0, 96, function () { return token !== waveDecodeToken; }, wavePeaks)
+          : extractPeaksFromFloat32(ch0, 96, wavePeaks);
+        if (token !== waveDecodeToken || !wavePeaks) return;
         if (waveEmpty) waveEmpty.hidden = true;
         if (waveTime && waveDurationSec > 0) waveTime.textContent = "00:00 / " + fmtSec(waveDurationSec);
         drawWaveform(0);
@@ -603,7 +660,10 @@
       libItemsEl.setAttribute("data-view", libViewMode);
 
       if (!filtered.length) {
-        libItemsEl.innerHTML = '<div class="lib-empty">Belum ada media pada kategori ini. Pilih berkas di Vocal Studio atau jalankan pemrosesan untuk mengisi Media Library.</div>';
+        var emptyDiv = doc.createElement("div");
+        emptyDiv.className = "lib-empty";
+        emptyDiv.textContent = "Belum ada media pada kategori ini. Pilih berkas di Vocal Studio atau jalankan pemrosesan untuk mengisi Media Library.";
+        libItemsEl.replaceChildren(emptyDiv);
         return;
       }
       libItemsEl.replaceChildren();
@@ -730,7 +790,8 @@
       clearWaveform: clearWaveform,
       setMobilePane: setMobilePane,
       switchWorkspace: switchWorkspace,
-      extractPeaksFromFloat32: extractPeaksFromFloat32
+      extractPeaksFromFloat32: extractPeaksFromFloat32,
+      extractPeaksChunked: extractPeaksChunked
     };
 
     /* ---------- 9. Hash Routing on Initial Load & Hashchange ---------- */

@@ -8,23 +8,21 @@
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
 var _wq = ""; try { _wq = new URL(self.location.href).search || ""; } catch (e) {}
-importScripts("dsp.js" + (_wq || "?v=1321"));
-/* Runtime ONNX: berkas lokal di ort/ dipakai lebih dulu (bisa offline), CDN hanya cadangan. */
+var _qv = _wq || "?v=101";
+importScripts("dsp.js" + _qv);
+importScripts("spleeter-stages.js" + _qv);
+/* Runtime ONNX: hanya memakai berkas lokal di ort/ (tanpa fallback CDN eksternal). */
 var ORT_LOCAL = new URL("ort/", self.location.href).href;
-var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
 var ORT_BASE = ORT_LOCAL;
 var ortSource = "belum dimuat";
 function importOrt(file) {
-  var bases = [[ORT_LOCAL, "lokal"], [ORT_CDN, "CDN"]], last = null;
-  for (var i = 0; i < bases.length; i++) {
-    try {
-      importScripts(bases[i][0] + file);
-      ORT_BASE = bases[i][0];
-      ortSource = bases[i][1];
-      return;
-    } catch (e) { last = e; }
+  try {
+    importScripts(ORT_LOCAL + file);
+    ORT_BASE = ORT_LOCAL;
+    ortSource = "lokal";
+  } catch (e) {
+    throw new Error("Gagal memuat runtime ONNX lokal (" + file + "). Muat ulang halaman atau bersihkan cache aplikasi. " + ((e && e.message) || e || ""));
   }
-  throw last;
 }
 var useGpu = false;
 var isMobile = false;
@@ -54,13 +52,23 @@ function formatOomMessage(e) {
   return raw;
 }
 
+function isWebGpuLossMessage(raw) {
+  return currentBackend === "webgpu" && /device\s*lost|gpu.*lost|context.*lost|adapter.*lost|webgpu.*abort/i.test(raw || "");
+}
+
 function fail(e) {
+  var msg = formatOomMessage(e);
+  var gpuLost = isWebGpuLossMessage(msg);
+  if (gpuLost && !/Sesi WebGPU terhenti/i.test(msg)) {
+    msg = "Sesi WebGPU terhenti atau dilepas oleh sistem (mis. saat layar mati atau tab di latar belakang). Pecahan yang sudah selesai tetap aman. Detail: " + msg;
+  }
   self.postMessage({
     op: "error",
-    message: formatOomMessage(e),
+    message: msg,
     stack: (e && e.stack) || "",
     cancel: !!(e && e.cancel),
-    stage: currentStage
+    stage: currentStage,
+    webgpuDeviceLost: gpuLost
   });
 }
 
@@ -93,8 +101,8 @@ function envInfo() {
 }
 
 self.onmessage = function (ev) {
-  var m = ev.data;
-  if (!m) return;
+  var m = ev ? ev.data : null;
+  if (!m || typeof m !== "object" || typeof m.op !== "string") return;
   if (m.op === "cancel") {
     cancelFlag = true;
     cancelAtSeq = msgSeq;
@@ -103,15 +111,31 @@ self.onmessage = function (ev) {
   var mySeq = ++msgSeq;
   opQueue = opQueue.then(function () {
     if (m.op === "init") return onInit(m, mySeq);
-    if (m.op === "load") return onLoad(m, mySeq);
+    if (m.op === "load") {
+      if (!Array.isArray(m.parts)) throw new Error("Payload load model tidak valid.");
+      return onLoad(m, mySeq);
+    }
     if (m.op === "loadBegin") return onLoadBegin(m, mySeq);
-    if (m.op === "loadPart") return onLoadPart(m, mySeq);
+    if (m.op === "loadPart") {
+      if (!m.part || !m.part.buf) throw new Error("Payload loadPart tidak valid.");
+      return onLoadPart(m, mySeq);
+    }
     if (m.op === "loadCommit") return onLoadCommit(mySeq);
-    if (m.op === "runRange") return onRunRange(m, mySeq);
-    if (m.op === "inferSp") return onInferSp(m, mySeq);
-    if (m.op === "inferMdx") return onInferMdx(m, mySeq);
+    if (m.op === "runRange") {
+      if (!m.l || !m.r) throw new Error("Payload runRange tidak lengkap.");
+      return onRunRange(m, mySeq);
+    }
+    if (m.op === "inferSp") {
+      if (!m.mag) throw new Error("Payload inferSp tidak lengkap.");
+      return onInferSp(m, mySeq);
+    }
+    if (m.op === "inferMdx") {
+      if (!m.inp) throw new Error("Payload inferMdx tidak lengkap.");
+      return onInferMdx(m, mySeq);
+    }
     if (m.op === "warmSp") return onWarmSp(m, mySeq);
     if (m.op === "release") return onRelease();
+    throw new Error("Operasi worker tidak dikenal: " + m.op);
   }).catch(fail);
 };
 
@@ -676,35 +700,10 @@ async function runSpleeter(L, R, note, m) {
 }
 
 async function runSpleeterInner(L, R, note, m, hold) {
-  var N = 4096, hop = 1024;
-  var win = Dsp.hannPeriodic(N);
   checkCancel();
   self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · STFT" });
-  var t0 = performance.now();
-  var st = Dsp.stftCenterFalseStereo
-    ? Dsp.stftCenterFalseStereo(L, R, N, hop, win)
-    : { left: Dsp.stftCenterFalse(L, N, hop, win), right: Dsp.stftCenterFalse(R, N, hop, win) };
-  var left = st.left, right = st.right;
-  var stftMs = performance.now() - t0;
-  var frames = left.frames;
-  if (frames !== right.frames) throw new Error("Jumlah bingkai kiri dan kanan berbeda");
-  if (frames < 1) throw new Error("Audio terlalu pendek untuk FFT Spleeter (minimal sekitar 0,1 detik)");
-  var padFrames = frames % 512 === 0 ? 0 : 512 - (frames % 512);
-  var splits = (frames + padFrames) / 512;
-  var mag = new Float32Array(2 * splits * 512 * 1024);
-  for (var c = 0; c < 2; c++) {
-    var spec = c === 0 ? left : right;
-    var sRe = spec.real, sIm = spec.imag, bins = spec.bins;
-    for (var t = 0; t < frames; t++) {
-      var s = (t / 512) | 0, ti = t % 512;
-      var dst = ((c * splits + s) * 512 + ti) * 1024;
-      var src = t * bins;
-      for (var f = 0; f < 1024; f++) {
-        var re = sRe[src + f], im = sIm[src + f];
-        mag[dst + f] = Math.sqrt(re * re + im * im);
-      }
-    }
-  }
+  var an = SpStages.analyze(L, R);
+  var left = an.left, right = an.right, frames = an.frames, splits = an.splits, mag = an.mag, stftMs = an.stftMs;
   note(mag.byteLength + left.real.byteLength * 4);
   var vSess = null, guideSess = null;
   for (var i = 0; i < sessions.length; i++) {
@@ -715,7 +714,7 @@ async function runSpleeterInner(L, R, note, m, hold) {
   var shape = [2, splits, 512, 1024];
   checkCancel();
   self.postMessage({ op: "progress", msg: "Bagian " + ((m.piece | 0) + 1) + " · inferensi vokal (" + splits + " split)" });
-  t0 = performance.now();
+  var t0 = performance.now();
   var magInput = new ort.Tensor("float32", mag, shape);
   hold(undefined, undefined, magInput);
   var vRes = await vSess.run({ [vSess.inputNames[0]]: magInput });
@@ -739,26 +738,8 @@ async function runSpleeterInner(L, R, note, m, hold) {
   hold(undefined, guideTensor, undefined);
   var guideData = guideTensor.data;
   guideRes = null;
-  if (vData.length !== guideData.length) throw new Error("Bentuk keluaran model vokal dan pembanding tidak sama");
   t0 = performance.now();
-  for (var ch = 0; ch < 2; ch++) {
-    var sp = ch === 0 ? left : right;
-    var spRe = sp.real, spIm = sp.imag, bins2 = sp.bins;
-    for (var t2 = 0; t2 < frames; t2++) {
-      var s2 = (t2 / 512) | 0, ti2 = t2 % 512;
-      var base = ((ch * splits + s2) * 512 + ti2) * 1024;
-      var sb = t2 * bins2;
-      for (var f2 = 0; f2 < 1024; f2++) {
-        var vv = vData[base + f2], aa = guideData[base + f2];
-        var v2 = vv * vv, a2 = aa * aa;
-        var msk = (v2 + 5e-11) / (v2 + a2 + 1e-10);
-        if (!isFinite(msk)) msk = 0;
-        spRe[sb + f2] *= msk;
-        spIm[sb + f2] *= msk;
-      }
-      for (var f3 = 1024; f3 < bins2; f3++) { spRe[sb + f3] = 0; spIm[sb + f3] = 0; }
-    }
-  }
+  SpStages.applyMask(left, right, frames, splits, vData, guideData);
   try { vTensor.dispose(); } catch (e3) {}
   try { guideTensor.dispose(); } catch (e4) {}
   hold(null, null, undefined);
@@ -766,19 +747,7 @@ async function runSpleeterInner(L, R, note, m, hold) {
   guideData = null;
   vTensor = null;
   guideTensor = null;
-  var yL, yR;
-  if (Dsp.istftCenterFalseStereo) {
-    var ys = Dsp.istftCenterFalseStereo(left.real, left.imag, right.real, right.imag, frames, N, hop, win);
-    yL = ys.l; yR = ys.r;
-  } else {
-    yL = Dsp.istftCenterFalse(left.real, left.imag, frames, N, hop, win);
-    yR = Dsp.istftCenterFalse(right.real, right.imag, frames, N, hop, win);
-  }
+  var out = SpStages.istftTrim(left, right, frames, L.length);
   var istftMs = performance.now() - t0;
-  var n = L.length;
-  var outL = new Float32Array(n), outR = new Float32Array(n);
-  var copyN = Math.min(n, yL.length, yR.length);
-  outL.set(yL.subarray(0, copyN));
-  outR.set(yR.subarray(0, copyN));
-  return { l: outL, r: outR, stftMs: stftMs, vocalMs: vocalMs, guideMs: guideMs, istftMs: istftMs, splits: splits, frames: frames, outSamples: copyN };
+  return { l: out.l, r: out.r, stftMs: stftMs, vocalMs: vocalMs, guideMs: guideMs, istftMs: istftMs, splits: splits, frames: frames, outSamples: out.outSamples };
 }
