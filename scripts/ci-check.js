@@ -891,6 +891,8 @@ check("13. CSP, LICENSE, licenses/, aria-modal & OSS governance", () => {
   assert(html.includes('http-equiv="Content-Security-Policy"'), "Missing CSP meta tag in index.html");
   assert(html.includes("script-src 'self'"), "CSP must restrict script-src to 'self'");
   assert(!/script-src[^;]*'unsafe-inline'/.test(html), "CSP script-src must not allow 'unsafe-inline'");
+  assert(!/style-src[^;]*'unsafe-inline'/.test(html), "CSP style-src must not allow 'unsafe-inline'");
+  assert(!/\bstyle\s*=/.test(html), "index.html must not contain inline style= attributes under strict CSP");
   assert(html.includes('class="skip-link"'), "Missing skip-link in index.html");
   assert.strictEqual((html.match(/aria-modal="true"/g) || []).length, 3, "Expected aria-modal=true on all 3 dialogs");
   assert(fs.existsSync(path.join(ROOT, "coi-bootstrap.js")), "Missing coi-bootstrap.js");
