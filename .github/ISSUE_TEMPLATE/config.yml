@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/taupik15/MusicRemover/security/advisories/new
+    about: Please report security issues privately following SECURITY.md.
+  - name: Model Licensing & Provenance
+    url: https://github.com/taupik15/MusicRemover/blob/main/THIRD_PARTY_NOTICES.md
+    about: Review third-party library licenses and model provenance before opening an issue.
