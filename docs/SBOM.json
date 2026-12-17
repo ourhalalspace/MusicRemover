@@ -1,0 +1,71 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-17T10:20:00Z",
+    "component": {
+      "type": "application",
+      "name": "Music Remover",
+      "version": "1.1.0",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "onnxruntime-web",
+      "version": "1.22.0",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/microsoft/onnxruntime" }],
+      "properties": [{ "name": "path", "value": "ort/*" }]
+    },
+    {
+      "type": "library",
+      "name": "lamejs",
+      "version": "1.2.1",
+      "licenses": [{ "license": { "id": "LGPL-3.0-only" } }],
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/zhuker/lamejs" }],
+      "properties": [{ "name": "path", "value": "lib/lame.min.js" }]
+    },
+    {
+      "type": "file",
+      "name": "Outfit Variable Font",
+      "licenses": [{ "license": { "id": "OFL-1.1" } }],
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/Outfitio/Outfit-Font" }],
+      "properties": [{ "name": "path", "value": "fonts/outfit-latin-wght-normal.woff2" }]
+    },
+    {
+      "type": "file",
+      "name": "Fraunces Variable Font",
+      "licenses": [{ "license": { "id": "OFL-1.1" } }],
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/undercasetype/Fraunces" }],
+      "properties": [{ "name": "path", "value": "fonts/fraunces-latin-wght-normal.woff2" }]
+    },
+    {
+      "type": "file",
+      "name": "JetBrains Mono Variable Font",
+      "licenses": [{ "license": { "id": "OFL-1.1" } }],
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/JetBrains/JetBrainsMono" }],
+      "properties": [{ "name": "path", "value": "fonts/jetbrains-mono-latin-wght-normal.woff2" }]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "UVR_MDXNET_9482.fp16.onnx",
+      "licenses": [{ "license": { "name": "NOASSERTION (Conditional UVR README MIT-credit clause; see docs/MODEL_PROVENANCE.md)" } }],
+      "hashes": [{ "alg": "SHA-256", "content": "9589279000cfd99067dfe5e66057156f64201899306d89d866c9538735d50be0" }]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "UVR_MDXNET_1_9703.fp16.onnx",
+      "licenses": [{ "license": { "name": "NOASSERTION (Conditional UVR README MIT-credit clause; see docs/MODEL_PROVENANCE.md)" } }],
+      "hashes": [{ "alg": "SHA-256", "content": "21170482d5553916d6e409b46ef5d350fe98c390708f11c33ae6543f39f84e0a" }]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "Kim_Vocal_2.fp16.onnx (part1 + part2)",
+      "licenses": [{ "license": { "name": "NOASSERTION (BLOCKED/UNRESOLVED community model by KimberleyJSN; retained per owner decision DEC-004)" } }],
+      "hashes": [{ "alg": "SHA-256", "content": "4751039bb3c9424aab3405f9a4b67571823ed652eba76246c618343c162e82bb" }]
+    }
+  ]
+}
