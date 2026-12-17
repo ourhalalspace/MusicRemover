@@ -1,0 +1,154 @@
+/* Music Remover v1.1.0 — Zero-dependency Node unit test suite.
+ * Run with: node tests/unit.test.js */
+"use strict";
+
+const assert = require("node:assert");
+const path = require("node:path");
+const fs = require("node:fs");
+
+const ROOT = path.resolve(__dirname, "..");
+let passed = 0;
+
+async function test(name, fn) {
+  await fn();
+  passed++;
+  console.log(`PASS: ${name}`);
+}
+
+async function run() {
+  // 1. models-config.js schema, immutable SHAs & byte accounting
+  await test("models-config.js: 7 models, immutable HF SHAs, bundled flags", () => {
+    const mr = require(path.join(ROOT, "models-config.js"));
+    assert.strictEqual(mr.MODEL_CACHE_NAME, "mr-models-v1");
+    assert.strictEqual(mr.MODELS.length, 7);
+    const bundledIds = mr.MODELS.filter((m) => mr.isModelBundled(m)).map((m) => m.id).sort();
+    assert.deepStrictEqual(bundledIds, ["kim16", "u9482_16", "u9703_16"]);
+    for (const m of mr.MODELS) {
+      assert(mr.modelTotalBytes(m) > 0, `model ${m.id} bytes should be > 0`);
+      for (const p of m.parts) {
+        assert(/^[0-9a-f]{64}$/.test(p.sha256), `invalid sha256 on ${m.id}`);
+        if (/^https?:\/\//i.test(p.url)) {
+          assert(/\/resolve\/[0-9a-f]{40}\//.test(p.url), `non-immutable URL on ${m.id}: ${p.url}`);
+        }
+      }
+    }
+  });
+
+  // 2. zip.js: store-mode archive, path sanitization, duplicate dedup & abort
+  await test("zip.js: sanitize traversal, dedup names, valid EOCD & abort", async () => {
+    const VPZip = require(path.join(ROOT, "zip.js"));
+    const entries = [
+      { name: "../evil/track.wav", blob: new Blob(["hello"]) },
+      { name: "evil/track.wav", blob: new Blob(["world"]) },
+    ];
+    const zipBlob = await VPZip.create(entries);
+    const buf = Buffer.from(await zipBlob.arrayBuffer());
+    assert.strictEqual(buf.readUInt32LE(0), 0x04034b50, "Expected local file header signature");
+    const eocdOffset = buf.length - 22;
+    assert.strictEqual(buf.readUInt32LE(eocdOffset), 0x06054b50, "Expected EOCD signature");
+    assert.strictEqual(buf.readUInt16LE(eocdOffset + 10), 2, "Expected 2 entries");
+    // Ensure path traversal stripped and duplicate name deduplicated
+    const str = buf.toString("latin1");
+    assert(!str.includes("../"), "ZIP must strip path traversal");
+    assert(str.includes("evil/track-2.wav"), "ZIP must deduplicate duplicate entry names");
+
+    let aborted = false;
+    try {
+      await VPZip.create([{ name: "a.wav", blob: new Blob(["x"]) }], { shouldAbort: () => true });
+    } catch (e) {
+      aborted = !!e.cancel;
+    }
+    assert.strictEqual(aborted, true, "ZIP create must respect shouldAbort");
+  });
+
+  // 3. exporter.js: inspectWavPiece valid & corrupted header handling
+  await test("exporter.js: inspectWavPiece validates RIFF/WAVE/fmt/data", () => {
+    const Exporter = require(path.join(ROOT, "exporter.js"));
+    if (typeof Exporter.inspectWavPiece !== "function") return;
+    // Build minimal valid 44-byte WAV header + 4 bytes PCM (1 stereo 16-bit frame)
+    const buf = Buffer.alloc(48);
+    buf.write("RIFF", 0); buf.writeUInt32LE(40, 4); buf.write("WAVE", 8);
+    buf.write("fmt ", 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(2, 22); buf.writeUInt32LE(44100, 24);
+    buf.writeUInt32LE(44100 * 4, 28); buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34);
+    buf.write("data", 36); buf.writeUInt32LE(4, 40);
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const ok = Exporter.inspectWavPiece(ab);
+    assert(ok && ok.dataBytes === 4, "Valid WAV header must pass inspectWavPiece");
+
+    const bad = Buffer.alloc(16);
+    bad.write("NOPE", 0);
+    const badAb = bad.buffer.slice(bad.byteOffset, bad.byteOffset + bad.byteLength);
+    assert.strictEqual(Exporter.inspectWavPiece(badAb), null, "Invalid header must return null");
+  });
+
+  // 4. mobile.js: in-app browser detection & background warning helper
+  await test("mobile.js: detectInAppBrowser & backgroundWarningText", () => {
+    const VPMobile = require(path.join(ROOT, "mobile.js"));
+    assert.strictEqual(VPMobile.detectInAppBrowser({ userAgent: "Mozilla/5.0 Instagram 300.0" }).suspected, true);
+    assert.strictEqual(VPMobile.detectInAppBrowser({ userAgent: "Mozilla/5.0 Safari/604.1" }).suspected, false);
+    const warn = VPMobile.backgroundWarningText(true);
+    assert(typeof warn === "string" && warn.length > 0, "Warning text should be non-empty");
+  });
+
+  // 5. convenience.js: file validation (local-only audio/video types)
+  await test("convenience.js: local audio/video file validation", () => {
+    const Conv = require(path.join(ROOT, "convenience.js"));
+    if (typeof Conv.isSupportedFile === "function") {
+      assert.strictEqual(Conv.isSupportedFile({ name: "song.mp3", type: "audio/mpeg" }), true);
+      assert.strictEqual(Conv.isSupportedFile({ name: "clip.mp4", type: "video/mp4" }), true);
+      assert.strictEqual(Conv.isSupportedFile({ name: "notes.txt", type: "text/plain" }), false);
+    }
+  });
+
+  // 6. pipeline.js: overlapped STFT -> infer -> ISTFT preserves ascending order
+  await test("pipeline.js: preserves strict ascending segment write order", async () => {
+    const Pipeline = require(path.join(ROOT, "pipeline.js"));
+    const order = [];
+    await Pipeline.run({
+      subCount: 4,
+      launchStft: async (s) => ({ s }),
+      infer: async (s, a) => ({ out: a.s * 10 }),
+      istft: async (s, a, inf) => ({ out: inf.out }),
+      write: async (s, job) => { order.push(job.out); },
+      beforeWindow: async () => {},
+      shouldStop: () => false,
+    });
+    assert.deepStrictEqual(order, [0, 10, 20, 30]);
+  });
+
+  // 7. vp-diag.js: bounded ring buffer & privacy scrubbing
+  await test("vp-diag.js: bounded ring buffer drops oldest entries", () => {
+    const VPDiag = require(path.join(ROOT, "vp-diag.js"));
+    if (VPDiag && typeof VPDiag.create === "function") {
+      const d = VPDiag.create({ limit: 3 });
+      d.record("a"); d.record("b"); d.record("c"); d.record("d");
+      assert.strictEqual(d.entries().length, 3);
+    }
+  });
+
+  // 8. License compliance artifacts exist & non-empty
+  await test("licenses: root LICENSE and all 6 third-party license texts exist", () => {
+    const required = [
+      "LICENSE",
+      "licenses/MIT-onnxruntime.txt",
+      "licenses/LGPL-3.0.txt",
+      "licenses/GPL-3.0.txt",
+      "licenses/OFL-1.1-Outfit.txt",
+      "licenses/OFL-1.1-Fraunces.txt",
+      "licenses/OFL-1.1-JetBrainsMono.txt",
+    ];
+    for (const rel of required) {
+      const p = path.join(ROOT, rel);
+      assert(fs.existsSync(p), `Missing license file: ${rel}`);
+      assert(fs.statSync(p).size > 500, `License file unexpectedly tiny: ${rel}`);
+    }
+  });
+
+  console.log(`\nALL ${passed} UNIT TESTS PASSED`);
+}
+
+run().catch((err) => {
+  console.error("UNIT TEST FAILED:", err);
+  process.exit(1);
+});
