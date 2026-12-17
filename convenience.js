@@ -122,7 +122,7 @@
     if (!preset) {
       return count
         ? "Mode manual aktif. Pilih preset tersimpan, atau tekan Buat preset untuk menyimpan setelan ini."
-        : "Belum ada preset tersimpan. Atur model & performa sesuai kebutuhan, lalu tekan Buat preset.";
+        : "Belum ada preset tersimpan. Atur model & performa sesuai kebutuhan, lalu tekan Buat.";
     }
     return "Preset " + preset.name + " aktif: " + modelLabel + (perfLabel ? " · " + perfLabel : "") + " · " + preset.threads + " thread · Segmen " + pieceLabel + ".";
   }
