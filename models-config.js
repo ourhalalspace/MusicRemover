@@ -1,4 +1,4 @@
-/* Music Remover v1.0.1 — Model Registry & Cache Namespace Configuration.
+/* Music Remover v1.1.0 — Model Registry & Cache Namespace Configuration.
  * Classic browser + Node CommonJS compatible module (zero build step). */
 (function (root) {
   "use strict";

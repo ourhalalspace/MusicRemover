@@ -1,4 +1,4 @@
-/* Music Remover v1.0.0 — Bounded Diagnostic Ring-Buffer (Fase 6 modularized).
+/* Music Remover v1.1.0 — Bounded Diagnostic Ring-Buffer (Fase 6 modularized).
  * Provides lightweight, privacy-safe error observability (window.__vpDiag /
  * window.VPDiag) without console spam or leaking URLs, tokens, or auth headers. */
 (function (root) {

@@ -19,7 +19,7 @@ var PRECACHE_STATIC = [
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
-  "theme.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "styles/fonts.css", "styles/studio.css", "styles/liquid-glass.css",
+  "theme.js", "coi-bootstrap.js", "app.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "styles/fonts.css", "styles/studio.css", "styles/liquid-glass.css",
   "models-config.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "mobile.js", "convenience.js",
   "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
 ];
@@ -64,8 +64,17 @@ self.addEventListener("install", function (event) {
   event.waitUntil(precache());
 });
 
+async function notifyClientsUpdated() {
+  try {
+    var list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (var i = 0; i < list.length; i++) {
+      try { list[i].postMessage({ type: "SW_UPDATED", version: CACHE_VERSION }); } catch (e) {}
+    }
+  } catch (e) {}
+}
+
 self.addEventListener("activate", function (event) {
-  event.waitUntil(Promise.all([self.clients.claim(), dropOldCaches()]));
+  event.waitUntil(Promise.all([self.clients.claim(), dropOldCaches()]).then(notifyClientsUpdated));
 });
 
 

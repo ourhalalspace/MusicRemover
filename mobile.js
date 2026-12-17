@@ -1,4 +1,4 @@
-/* Music Remover v1.0.0 — Fase D: ketahanan mobile.
+/* Music Remover v1.1.0 — Fase D: ketahanan mobile.
    Modul ini hanya berisi logika pembungkus (Wake Lock, estimasi waktu, notifikasi selesai,
    Media Session, status storage). Tidak menyentuh DSP, worker, exporter, atau jalur proses.
    Semua API browser diterima lewat parameter agar bisa diuji dengan mock. */

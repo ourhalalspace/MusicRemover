@@ -252,7 +252,7 @@
     env = env || {}; records = records || [];
     var pool = env.dspPool || (records.length ? records[records.length - 1].poolStats : null);
     var L = [];
-    var ver = (env && env.version) ? String(env.version) : "1.0.1";
+    var ver = (env && env.version) ? String(env.version) : "1.1.0";
     L.push("Music Remover " + ver + " — First Process & Persistent DSP Pool Diagnostic");
     L.push("");
     L.push("Environment:");

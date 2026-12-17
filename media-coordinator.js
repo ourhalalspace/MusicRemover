@@ -1,4 +1,4 @@
-/* Music Remover v1.0.0 — Centralized Exclusive Media Playback Coordinator.
+/* Music Remover v1.1.0 — Centralized Exclusive Media Playback Coordinator.
  * Ensures independent media players (#player, #vview, etc.)
  * never play overlapping audio simultaneously, while strictly preserving
  * synchronized video companion tracks (#vviewAudio).

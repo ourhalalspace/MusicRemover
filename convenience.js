@@ -1,4 +1,4 @@
-/* Music Remover v1.0.0 — kenyamanan fitur.
+/* Music Remover v1.1.0 — kenyamanan fitur.
    Hanya logika murni (tanpa DOM, tanpa DSP). Jalur pemrosesan audio tidak disentuh;
    preset buatan pengguna hanya memilih opsi yang sudah ada di UI. */
 (function (root) {

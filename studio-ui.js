@@ -1,4 +1,4 @@
-/* Music Remover v1.0.0 — Studio Shell, Waveform Deck, Inspector Controls & Media Library Controller.
+/* Music Remover v1.1.0 — Studio Shell, Waveform Deck, Inspector Controls & Media Library Controller.
  * Pure UI & orchestration layer; does not modify DSP, ONNX, Worker, or client-side export pipelines. */
 (function (root) {
   "use strict";

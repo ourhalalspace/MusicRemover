@@ -1,4 +1,4 @@
-/* Music Remover v1.0.0 — Tema Terang Liquid Glass (bawaan), Gelap Midnight Glass, dan Ikuti Sistem.
+/* Music Remover v1.1.0 — Tema Terang Liquid Glass (bawaan), Gelap Midnight Glass, dan Ikuti Sistem.
    Hanya lapisan tema: tidak menyentuh DSP, worker, exporter, atau jalur proses.
    Dimuat di <head> agar tema terpasang sebelum halaman digambar (tanpa kedipan).
    Pilihan disimpan di kunci `musicremover-v1-theme`; kunci riwayat dan PROCESS_SETTINGS_KEY tidak disentuh. */
