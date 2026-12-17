@@ -145,6 +145,80 @@ async function run() {
     }
   });
 
+  await test("SpStages.applyMask guards NaN/Infinity in single-model mask path (MR-DEF-006)", () => {
+    const SpStages = require(path.join(ROOT, "spleeter-stages.js"));
+    const frames = 2, splits = 1, bins = 2049;
+    const left = { real: new Float32Array(frames * bins).fill(1), imag: new Float32Array(frames * bins).fill(1), frames, bins };
+    const right = { real: new Float32Array(frames * bins).fill(1), imag: new Float32Array(frames * bins).fill(1), frames, bins };
+    const vData = new Float32Array(2 * splits * 512 * 1024).fill(0.5);
+    vData[0] = Number.NaN;
+    vData[1] = Number.POSITIVE_INFINITY;
+    vData[2] = Number.NEGATIVE_INFINITY;
+    SpStages.applyMask(left, right, frames, splits, vData, null);
+    assert.strictEqual(left.real[0], 0);
+    assert.strictEqual(left.real[1], 0);
+    assert.strictEqual(left.real[2], 0);
+    assert.strictEqual(left.real[3], 0.5);
+    for (let i = 0; i < left.real.length; i++) {
+      assert(Number.isFinite(left.real[i]) && Number.isFinite(left.imag[i]), "non-finite output detected");
+    }
+  });
+
+  await test("Phase A/B runtime guards: explicit WebGPU EP, SKIP_WAITING, offline WASM warm", () => {
+    const workerSrc = fs.readFileSync(path.join(ROOT, "worker.js"), "utf8");
+    assert(workerSrc.includes("executionProviders: [gpuEp]"), "worker.js should not silently mix wasm into WebGPU session opts");
+    assert(!workerSrc.includes('executionProviders: [gpuEp, "wasm"]'), "stale mixed WebGPU/WASM EP list still present");
+
+    const swSrc = fs.readFileSync(path.join(ROOT, "coi-serviceworker.js"), "utf8");
+    assert(swSrc.includes("SKIP_WAITING"), "SW must support explicit SKIP_WAITING handshake");
+    assert(swSrc.includes("!self.registration || !self.registration.active"), "SW must guard immediate skipWaiting on updates");
+    assert(swSrc.includes("warmOfflineWasm"), "SW must include background offline WASM warmer");
+    assert(swSrc.includes("precacheFailed"), "SW must track failed precache entries");
+
+    const bootSrc = fs.readFileSync(path.join(ROOT, "coi-bootstrap.js"), "utf8");
+    assert(bootSrc.includes("__mrApplySwUpdate"), "coi-bootstrap.js must expose __mrApplySwUpdate");
+
+    const appSrc = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+    assert(appSrc.includes("recoverPieceToWasm"), "app.js must include automatic WebGPU->WASM piece recovery");
+    assert(appSrc.includes("err.webgpuDeviceLost = !!m.webgpuDeviceLost"), "app.js must propagate webgpuDeviceLost");
+    const mfSrc = fs.readFileSync(path.join(ROOT, "model-fetcher.js"), "utf8");
+    assert(mfSrc.includes("var target = null, got = 0;"), "fetchPart must defer Uint8Array allocation until res.ok");
+  });
+
+  await test("model-fetcher.js: retry on HTTP 503, split reassembly & SHA-256 verification", async () => {
+    const crypto = require("crypto");
+    const MF = require(path.join(ROOT, "model-fetcher.js"));
+    const p1 = new Uint8Array([1, 2, 3, 4]);
+    const p2 = new Uint8Array([5, 6, 7, 8]);
+    const full = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    const expectedSha = crypto.createHash("sha256").update(full).digest("hex");
+    let calls = 0;
+    const fakeFetch = async (url) => {
+      calls++;
+      if (calls === 1) return { ok: false, status: 503 };
+      const data = url.endsWith(".part1") ? p1 : p2;
+      return { ok: true, status: 200, arrayBuffer: async () => data.buffer.slice(0) };
+    };
+    const res = await MF.fetchPart(
+      { role: "main", label: "test.onnx", bytes: 8, sha256: expectedSha, url: "models/test.onnx", urls: ["models/test.onnx.part1", "models/test.onnx.part2"] },
+      null,
+      { fetch: fakeFetch, caches: null, retryBaseMs: 0 }
+    );
+    assert.strictEqual(calls, 3, "expected 1 failed 503 + 2 successful part fetches");
+    assert.strictEqual(res.size, 8);
+    assert.strictEqual(res.hashOk, true);
+    assert.deepStrictEqual(Array.from(new Uint8Array(res.buf)), [1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  await test("mp4mux.js: supports av01 in VIDEO_OK and blocks av01 in MOV", () => {
+    const Mp4Mux = require(path.join(ROOT, "mp4mux.js"));
+    assert(Mp4Mux.VIDEO_OK.includes("av01"), "av01 must be in VIDEO_OK");
+    assert.throws(
+      () => Mp4Mux.remux({ ok: true, videoCodec: "av01", brand: "mp42" }, { frames: [new Uint8Array(4)] }, "mov"),
+      /AV1/
+    );
+  });
+
   console.log(`\nALL ${passed} UNIT TESTS PASSED`);
 }
 
