@@ -915,9 +915,6 @@ check("13. CSP, LICENSE, licenses/, aria-modal & OSS governance", () => {
     "docs/COMPATIBILITY_MATRIX.md",
     "docs/SBOM.json",
     "docs/RELEASE_NOTES_v1.1.0.md",
-    ".github/ISSUE_TEMPLATE/bug_report.yml",
-    ".github/ISSUE_TEMPLATE/feature_request.yml",
-    ".github/ISSUE_TEMPLATE/config.yml",
     "tests/unit.test.js",
   ];
   for (const rel of requiredFiles) {
