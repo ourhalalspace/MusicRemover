@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.hf.co blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.hf.co blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e7eff9">
 <meta name="color-scheme" content="light">
@@ -82,8 +82,8 @@
     <header class="studio-topbar">
       <div class="studio-topbar-left">
         <div class="studio-mobile-brand">
-          <div class="studio-logo" style="width:30px;height:30px;border-radius:8px" aria-hidden="true">
-            <svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+          <div class="studio-logo topbar-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="topbar-logo-svg"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
           </div>
           <span class="studio-brand-name" translate="no">Music Remover</span>
         </div>
@@ -209,7 +209,7 @@
                   <input id="batchFiles" type="file" accept="video/*,audio/*,.mp4,.mov,.m4a,.wav,.mp3,.aac,.m4v,.flac" multiple>
                 </div>
                 <div id="batchList" class="sub"><p>Belum ada file dalam antrean.</p></div>
-                <div class="row" style="margin-top:6px">
+                <div class="row mt-6">
                   <button id="batchStart" type="button" disabled>Proses antrean + ZIP</button>
                   <button id="batchPause" type="button" class="ghost" disabled>Jeda setelah file ini</button>
                   <button id="batchStop" type="button" class="ghost btn-stop-live" disabled>Berhenti batch</button>
@@ -228,7 +228,7 @@
               <div class="waveform-deck-head">
                 <div class="waveform-deck-meta">
                   <span class="panel-kicker">Waveform</span>
-                  <strong id="vpWaveformTitle" style="font-size:.84rem;overflow-wrap:anywhere">Siap memantau audio</strong>
+                  <strong id="vpWaveformTitle" class="wf-title-sm">Siap memantau audio</strong>
                 </div>
                 <span class="waveform-deck-time" id="vpWaveformTime">00:00 / 00:00</span>
               </div>
@@ -240,7 +240,7 @@
 
             <!-- Studio Transport & Processing Telemetry -->
             <section class="transport-deck" id="processCard" aria-labelledby="processHeading">
-              <div class="card-head" style="margin-bottom:0">
+              <div class="card-head mb-0">
                 <div class="card-title-wrap">
                   <span class="panel-kicker">Transport</span>
                   <h2 id="processHeading">Proses Pemisahan Vokal</h2>
@@ -250,7 +250,7 @@
                 <button id="resume" type="button" class="primary-cta" hidden>Lanjutkan dari bagian terakhir</button>
                 <div class="transport-top">
                   <button id="go" type="button" class="primary-cta" disabled>Mulai Pisahkan Vokal</button>
-                  <button id="stop" type="button" class="ghost btn-stop-live" style="min-height:48px" disabled>Berhenti</button>
+                  <button id="stop" type="button" class="ghost btn-stop-live btn-stop-tall" disabled>Berhenti</button>
                 </div>
               </div>
               <div class="status-split status-panel" id="statusPanel" aria-label="Status model dan pemrosesan audio">
@@ -295,7 +295,7 @@
                     <span id="resultSummaryBadge" class="status-pill" data-tone="ready">Hasil Vokal</span>
                   </div>
                   <p class="sub">Trek <strong>Hasil Vokal</strong> disimpan per bagian agar RAM tetap ringan. Putar atau bandingkan A/B langsung dengan audio asli.</p>
-                  <ul id="list" role="list" aria-labelledby="resultHeading" style="margin-top:10px"></ul>
+                  <ul id="list" role="list" aria-labelledby="resultHeading" class="mt-10"></ul>
                   <div class="player-shell">
                     <div class="player-head">
                       <span class="player-head-title">Pemutar &amp; Perbandingan A/B</span>
@@ -327,7 +327,7 @@
                     <span class="status-pill" data-tone="cached">Tanpa inferensi ulang</span>
                   </div>
                   <p class="sub">Pilih format, kualitas, dan panjang file unduhan dari hasil vokal yang sudah selesai.</p>
-                  <p id="xsourceInfo" class="sub" style="margin-top:4px" hidden></p>
+                  <p id="xsourceInfo" class="sub mt-4" hidden></p>
                   <div class="export-grid">
                     <label>Format audio<select id="xfmt"></select></label>
                     <label id="xkbpsWrap">Bitrate<select id="xkbps"></select></label>
@@ -350,12 +350,12 @@
                       <input id="xcustom" type="number" min="0.5" step="0.5" value="3" inputmode="decimal">
                     </label>
                   </div>
-                  <label style="margin-top:10px">Nama file audio hasil
+                  <label class="mt-10">Nama file audio hasil
                     <input id="xname" type="text" placeholder="nama-video-vokal" autocomplete="off">
                   </label>
-                  <details class="adv" style="margin-top:10px">
+                  <details class="adv mt-10">
                     <summary>Pengaturan lanjutan vokal (volume, trim, fade)</summary>
-                    <div class="grid2" style="margin-top:8px">
+                    <div class="grid2 mt-8">
                       <label>Volume vokal <span id="xvgainLabel" class="sub">100%</span><input id="xvgain" type="range" min="0" max="150" step="1" value="100"></label>
                       <label>Potong awal (detik)<input id="xtrimStart" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
                       <label>Potong akhir (detik)<input id="xtrimEnd" type="number" min="0" step="0.1" value="0" inputmode="decimal"></label>
@@ -373,7 +373,7 @@
                     <button id="xpreview" type="button" class="ghost" disabled>Preview setelan · 30 detik</button>
                     <button id="xstop" type="button" class="ghost" disabled>Berhenti</button>
                   </div>
-                  <p id="xst" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>
+                  <p id="xst" class="sub mt-8" role="status" aria-live="polite"></p>
                 </section>
 
                 <section class="card" id="vcard" hidden aria-labelledby="videoHeading">
@@ -385,13 +385,13 @@
                   <video id="vview" class="video-preview" controls playsinline preload="metadata"></video>
                   <audio id="vviewAudio" preload="auto" hidden></audio>
                   <p id="vmeta" class="video-meta"></p>
-                  <div id="vcmpw" class="ab-seg" style="margin-top:10px" hidden role="group" aria-label="Pilih audio pratinjau video">
+                  <div id="vcmpw" class="ab-seg mt-10" hidden role="group" aria-label="Pilih audio pratinjau video">
                     <button id="vcmpOrig" type="button" class="ghost" aria-pressed="false">Audio Asli</button>
                     <button id="vcmpRes" type="button" class="ghost" aria-pressed="true">Hasil Vokal</button>
                   </div>
-                  <details class="adv" style="margin-top:10px">
+                  <details class="adv mt-10">
                     <summary>Pengaturan ekspor video</summary>
-                    <div class="grid2" style="margin-top:8px">
+                    <div class="grid2 mt-8">
                       <label>Bitrate audio AAC
                         <select id="vkbps">
                           <option value="96">96 kbps</option>
@@ -418,15 +418,15 @@
                         <input id="vofs" type="number" value="0" min="-500" max="500" step="10" inputmode="numeric">
                       </label>
                     </div>
-                    <p class="sub" style="margin-top:6px">Trek video asli disalin client-side tanpa encode ulang.</p>
+                    <p class="sub mt-6">Trek video asli disalin client-side tanpa encode ulang (blok mdat asli tetap utuh; hanya trek audio yang diganti).</p>
                   </details>
                   <div class="video-actions">
                     <button id="vgo" type="button" disabled>Simpan Vokal ke Video</button>
                     <button id="vdl" type="button" class="ghost" disabled>Unduh Video</button>
                     <button id="vstop" type="button" class="ghost" disabled>Berhenti</button>
                   </div>
-                  <p id="vst" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>
-                  <p id="vdiag" class="sub" style="margin-top:6px;word-break:break-all"></p>
+                  <p id="vst" class="sub mt-8" role="status" aria-live="polite"></p>
+                  <p id="vdiag" class="sub mt-6 break-all"></p>
                 </section>
               </div>
             </div>
@@ -460,7 +460,7 @@
                   <label for="presetName"><span id="presetBoxTitle">Nama preset baru</span>
                     <input id="presetName" type="text" maxlength="24" placeholder="Mis. Lagu pop cepat" autocomplete="off" enterkeyhint="done">
                   </label>
-                  <div class="row" style="margin-top:6px"><button id="presetNameYes" type="button">Simpan</button><button id="presetNameNo" type="button" class="ghost">Batal</button></div>
+                  <div class="row mt-6"><button id="presetNameYes" type="button">Simpan</button><button id="presetNameNo" type="button" class="ghost">Batal</button></div>
                 </div>
                 <p id="presetNote" class="sub" role="status" aria-live="polite"></p>
               </div>
@@ -480,8 +480,8 @@
                 </div>
 
                 <!-- Inline 1 / 2 / 3 Thread Quick Control synced with #threads -->
-                <div style="display:grid;gap:5px">
-                  <span style="font-size:.82rem;font-weight:660;color:var(--ink)">Thread CPU cepat (WASM)</span>
+                <div class="quick-thread-box">
+                  <span class="quick-thread-label">Thread CPU cepat (WASM)</span>
                   <div class="thread-seg" id="inspectorThreads" role="group" aria-label="Pilih 1, 2, atau 3 thread CPU">
                     <button type="button" data-thread-val="1" aria-pressed="false">1 Thread</button>
                     <button type="button" data-thread-val="2" aria-pressed="false">2 Threads</button>
@@ -534,7 +534,7 @@
           <div class="lib-storage-head">
             <div>
               <span class="panel-kicker">Media Library</span>
-              <h2 id="libHeading" style="font-size:1.1rem;margin-top:2px">Penyimpanan &amp; Pustaka Media Lokal</h2>
+              <h2 id="libHeading" class="lib-heading-sm">Penyimpanan &amp; Pustaka Media Lokal</h2>
             </div>
             <span class="status-pill" id="libCountBadge">0 item</span>
           </div>
@@ -611,12 +611,12 @@
 <p id="guideCapabilityInfo" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebCodecs AudioEncoder (mp4a.40.2, 44.100 Hz)…</p>
 <h3>Kesiapan Offline (Runtime &amp; Model)</h3>
 <p class="sub">Untuk menggunakan MusicRemover sepenuhnya secara offline, buka aplikasi saat online dan jalankan persiapan model serta runtime terlebih dahulu.</p>
-<div id="offlineReadinessBox" class="model-meta-box" style="margin-top:8px">
+<div id="offlineReadinessBox" class="model-meta-box mt-8">
   <div id="offlineReadinessList" class="model-detail-grid" aria-label="Status kesiapan offline"></div>
-  <div class="row" style="margin-top:8px">
+  <div class="row mt-8">
     <button id="prepRuntimeBtn" type="button" class="ghost">Siapkan Runtime Offline</button>
   </div>
-  <p id="prepRuntimeMsg" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
+  <p id="prepRuntimeMsg" class="sub mt-6" role="status" aria-live="polite"></p>
 </div>
 <h3>Tentang</h3>
 <p id="guideVersion">Music Remover versi 1.1.0.</p>
@@ -707,7 +707,7 @@
         <div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU — Spleeter</label>
         <input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
         <p id="spPipeNote" class="sub">Khusus Spleeter + WebGPU. Kualitas audio sama.</p>
-        <label for="spDepth" style="margin-top:6px">Buffer paralel Spleeter (kedalaman pipeline)
+        <label for="spDepth" class="mt-6">Buffer paralel Spleeter (kedalaman pipeline)
           <select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select>
         </label>
         <p id="spDepthNote" class="sub">Pilih 2 jendela bila tab mati di file sangat panjang.</p>
@@ -716,7 +716,7 @@
         <div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR 9482 / 9703</label>
         <input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote"></div>
         <p id="uvrPipeNote" class="sub">Opsional untuk UVR 9482 / 9703 + WebGPU. Kualitas audio identik.</p>
-        <label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
+        <label for="uvrDepth" class="mt-6">Buffer paralel UVR (kedalaman pipeline)
           <select id="uvrDepth"><option value="3">3 chunk (cepat)</option><option value="2" selected>2 chunk (hemat memori, bawaan)</option></select>
         </label>
         <p id="uvrDepthNote" class="sub">Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri.</p>
@@ -728,7 +728,7 @@
       <h3 id="perfGrpCompute" class="perf-group-title">3. Thread CPU &amp; Panjang Segmen</h3>
       <label>Jumlah thread CPU (WASM)
         <select id="threads"></select>
-        <p id="threadNote" class="sub" style="margin-top:4px"></p>
+        <p id="threadNote" class="sub mt-4"></p>
       </label>
       <label>Potong hasil per bagian
         <select id="pcsel">
@@ -764,14 +764,14 @@
   <div class="model-meta-box">
     <strong id="detailModelName">Model aktif</strong>
     <div id="detailModelSpecs" class="model-detail-grid" aria-label="Spesifikasi model aktif"></div>
-    <p id="detail" class="sub" style="margin:0"></p>
+    <p id="detail" class="sub m-0"></p>
   </div>
   <p class="sub">Ganti pilihan model pemisah vokal di <strong>Inspector → Model &amp; Kualitas</strong> untuk melihat detail teknis model lainnya.</p>
-  <section class="perf-group" aria-labelledby="perModelCacheHeading" style="margin-top:12px">
+  <section class="perf-group mt-12" aria-labelledby="perModelCacheHeading">
     <h3 id="perModelCacheHeading" class="perf-group-title">Manajemen Cache Per Model (<code>mr-models-v1</code>)</h3>
     <p class="sub">Hapus cache model tertentu tanpa menghapus aset bundel repositori, runtime ONNX WASM, atau cache aplikasi lain.</p>
-    <div id="perModelCacheList" class="diag-err-list" style="list-style:none;padding:0;margin:8px 0 0 0"></div>
-    <p id="perModelCacheMsg" class="sub" role="status" aria-live="polite" style="margin-top:6px"></p>
+    <div id="perModelCacheList" class="diag-err-list cache-list-reset"></div>
+    <p id="perModelCacheMsg" class="sub mt-6" role="status" aria-live="polite"></p>
   </section>
 </div>
 
@@ -805,6 +805,7 @@
 </dialog>
 
 <script src="models-config.js?v=110"></script>
+<script src="model-fetcher.js?v=110"></script>
 <script src="exporter.js?v=110"></script>
 <script src="mp4mux.js?v=110"></script>
 <script src="zip.js?v=110"></script>

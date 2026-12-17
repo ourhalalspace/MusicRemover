@@ -20,7 +20,7 @@ var PRECACHE_STATIC = [
 ];
 var PRECACHE_SCRIPTS = [
   "theme.js", "coi-bootstrap.js", "app.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "styles/fonts.css", "styles/studio.css", "styles/liquid-glass.css",
-  "models-config.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "mobile.js", "convenience.js",
+  "models-config.js", "model-fetcher.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "mobile.js", "convenience.js",
   "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
 ];
 
@@ -39,17 +39,47 @@ function wrap(response) {
   });
 }
 
+var precacheFailed = [];
 async function precache() {
   var cache = await caches.open(CACHE_NAME);
   var q = CACHE_VERSION && CACHE_VERSION !== "0" ? "?v=" + encodeURIComponent(CACHE_VERSION) : "";
   var list = PRECACHE_STATIC.concat(PRECACHE_SCRIPTS.map(function (p) { return p + q; }));
+  var failed = [];
   await Promise.all(list.map(async function (path) {
     try {
       var request = new Request(new URL(path, self.registration.scope).href, { cache: "reload" });
       var response = await fetch(request);
-      if (response.ok && response.status === 200) await cache.put(request, wrap(response));
-    } catch (error) {}
+      if (response.ok && response.status === 200) {
+        await cache.put(request, wrap(response));
+      } else {
+        failed.push(path);
+      }
+    } catch (error) {
+      failed.push(path);
+    }
   }));
+  precacheFailed = failed;
+  if (failed.length) {
+    try { console.warn("[SW] Precache tidak lengkap (" + failed.length + " berkas):", failed.join(", ")); } catch (e) {}
+  }
+}
+
+/* Latar belakang: cache binary WASM inti (11 MB) bila kuota lega agar PWA siap offline sejak kunjungan pertama. */
+async function warmOfflineWasm() {
+  try {
+    var cache = await caches.open(CACHE_NAME);
+    var wasmUrl = new URL("ort/ort-wasm-simd-threaded.wasm", self.registration.scope).href;
+    var existing = await cache.match(wasmUrl);
+    if (existing) return;
+    if (self.navigator && self.navigator.storage && typeof self.navigator.storage.estimate === "function") {
+      var est = await self.navigator.storage.estimate();
+      var avail = (est && typeof est.quota === "number" && typeof est.usage === "number") ? (est.quota - est.usage) : 0;
+      if (avail > 0 && avail < 100 * 1024 * 1024) return;
+    }
+    var req = new Request(wasmUrl);
+    var res = await fetch(req);
+    if (res.ok && res.status === 200) await cache.put(req, wrap(res));
+  } catch (e) {}
 }
 
 async function dropOldCaches() {
@@ -60,21 +90,42 @@ async function dropOldCaches() {
 }
 
 self.addEventListener("install", function (event) {
-  self.skipWaiting();
+  /* Aktivasi langsung hanya pada pemasangan pertama; bila sudah ada SW aktif, tunggu konfirmasi SKIP_WAITING
+     supaya tab yang sedang memproses audio tidak kehilangan cache versi lama di tengah jalan. */
+  if (!self.registration || !self.registration.active) {
+    self.skipWaiting();
+  }
   event.waitUntil(precache());
+});
+
+self.addEventListener("message", function (event) {
+  var data = event && event.data;
+  if (data && data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 async function notifyClientsUpdated() {
   try {
     var list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (var i = 0; i < list.length; i++) {
-      try { list[i].postMessage({ type: "SW_UPDATED", version: CACHE_VERSION }); } catch (e) {}
+      try {
+        list[i].postMessage({
+          type: "SW_UPDATED",
+          version: CACHE_VERSION,
+          precacheFailedCount: precacheFailed.length
+        });
+      } catch (e) {}
     }
   } catch (e) {}
 }
 
 self.addEventListener("activate", function (event) {
-  event.waitUntil(Promise.all([self.clients.claim(), dropOldCaches()]).then(notifyClientsUpdated));
+  event.waitUntil(
+    Promise.all([self.clients.claim(), dropOldCaches()])
+      .then(notifyClientsUpdated)
+      .then(function () { warmOfflineWasm(); })
+  );
 });
 
 

@@ -1164,6 +1164,7 @@ function onWorkerMessage(ev) {
     var err = new Error((m.message || "Worker gagal") + (m.stage ? " [Tahap: " + m.stage + "]" : ""));
     err.cancel = !!m.cancel;
     err.stage = m.stage || "";
+    err.webgpuDeviceLost = !!m.webgpuDeviceLost;
     if (m.stack) err.stack = m.stack;
     pending.reject(err);
     pending = null;
@@ -1618,136 +1619,20 @@ function writeStereo(dst, dstSample, l, r) {
 function wavBlob(i16, samples) {
   return new Blob([wavHeader(samples, SR), i16], { type: "audio/wav" });
 }
+/* Delegasi integritas & unduhan model ke modul terpisah model-fetcher.js (MRModelFetcher). */
 async function sha256(buf) {
-  if (!self.crypto || !self.crypto.subtle || typeof self.crypto.subtle.digest !== "function") {
-    throw new Error("Verifikasi integritas model memerlukan koneksi aman (HTTPS atau localhost). Buka MusicRemover melalui HTTPS untuk melanjutkan.");
-  }
-  var d = await self.crypto.subtle.digest("SHA-256", buf);
-  var u = new Uint8Array(d), s = "";
-  for (var i = 0; i < u.length; i++) s += u[i].toString(16).padStart(2, "0");
-  return s;
+  return window.MRModelFetcher.sha256(buf);
 }
-/* v10.17.1: model yang baru diunduh dan lolos validasi SEKARANG disimpan ke Cache Storage.
-   Sebelumnya fetchPart hanya MEMBACA cache dan tidak pernah menulisnya, sehingga setiap
-   "Siapkan model" / "Proses semua" mengunduh ulang model dari Hugging Face. Penulisan dilakukan
-   setelah SHA-256 cocok dan sebelum buffer dikirim ke Worker (satu per satu, ditunggu selesai),
-   dengan Response langsung dari ArrayBuffer tanpa salinan Blob di heap halaman. Bila gagal
-   (kuota/mode privat), proses tetap lanjut dan pengguna diberi tahu. Byte model tidak diubah. */
 async function saveModelToCache(part, buf) {
-  if (!self.caches) return { ok: false, why: "Cache Storage tidak tersedia di browser ini" };
-  try {
-    if (navigator.storage && navigator.storage.persist) {
-      try { await navigator.storage.persist(); } catch (persistError) {}
-    }
-    var box = await caches.open(MODEL_CACHE_NAME);
-    await box.put(part.url, new Response(buf, {
-      status: 200,
-      headers: { "Content-Type": "application/octet-stream", "Content-Length": String(buf.byteLength) }
-    }));
-    var stored = await box.match(part.url);
-    if (!stored) throw new Error("entri cache tidak ditemukan setelah ditulis");
-    return { ok: true };
-  } catch (putError) {
-    try { var bad = await caches.open(MODEL_CACHE_NAME); await bad.delete(part.url); } catch (e) {}
-    return { ok: false, why: (putError && putError.message) || String(putError) };
-  }
+  return window.MRModelFetcher.saveModelToCache(part, buf, { cacheName: MODEL_CACHE_NAME });
 }
 async function fetchPart(part, signal) {
-  var buf = null, cache = null, cacheHit = false, alreadyVerified = false;
-  if (self.caches) {
-    try {
-      var names = [MODEL_CACHE_NAME];
-      for (var c = 0; c < names.length && !buf; c++) {
-        var box = await caches.open(names[c]);
-        var hit = await box.match(part.url);
-        if (hit) { buf = await hit.arrayBuffer(); cache = box; cacheHit = true; setStatus("Memeriksa cache: " + part.label); }
-      }
-    } catch (cacheReadError) { buf = null; cache = null; cacheHit = false; }
-  }
-  async function verify(data) {
-    setStatus("Memeriksa ukuran dan SHA-256 " + part.label + "…");
-    setBar(null);
-    var sha = await sha256(data);
-    return { sizeOk: data.byteLength === part.bytes, hashOk: sha === part.sha256 };
-  }
-  if (buf) {
-    var cachedCheck = await verify(buf);
-    if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
-    if (!cachedCheck.sizeOk || !cachedCheck.hashOk) {
-      try { if (cache) await cache.delete(part.url); } catch (e) {}
-      buf = null; cacheHit = false;
-      appendWarn("Cache model " + part.label + " tidak cocok dan telah dibuang. Mengunduh ulang dari sumber.");
-    } else alreadyVerified = true;
-  }
-  if (!buf) {
-    var urls = (Array.isArray(part.urls) && part.urls.length) ? part.urls : [part.url];
-    /* Alokasikan satu buffer model dengan ukuran pasti; hindari chunks -> Blob -> ArrayBuffer
-       yang menahan beberapa salinan file ONNX secara bersamaan pada Safari mobile. */
-    var target = new Uint8Array(part.bytes), got = 0;
-    try {
-      for (var uIdx = 0; uIdx < urls.length; uIdx++) {
-        if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
-        var fetchOpts = /^https?:\/\//i.test(urls[uIdx])
-          ? { signal: signal, mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }
-          : { signal: signal };
-        var res = await fetch(urls[uIdx], fetchOpts);
-        if (!res.ok) throw new Error("Unduh gagal HTTP " + res.status + " untuk " + part.label + (urls.length > 1 ? " (bagian " + (uIdx + 1) + "/" + urls.length + ")" : ""));
-        if (!res.body || !res.body.getReader) {
-          var chunk = new Uint8Array(await res.arrayBuffer());
-          if (got + chunk.byteLength > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; dihentikan.");
-          target.set(chunk, got);
-          got += chunk.byteLength;
-          chunk = null;
-          setStatus("Mengunduh " + part.label + "… " + Math.min(100, Math.round(got / part.bytes * 100)) + "%");
-          setBar(got / part.bytes);
-        } else {
-          var rd = res.body.getReader();
-          try {
-            for (;;) {
-              if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
-              var step = await rd.read();
-              if (step.done) break;
-              if (!step.value || !step.value.byteLength) continue;
-              if (got + step.value.byteLength > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; stream dihentikan.");
-              target.set(step.value, got);
-              got += step.value.byteLength;
-              setStatus("Mengunduh " + part.label + "… " + Math.min(100, Math.round(got / part.bytes * 100)) + "%");
-              setBar(got / part.bytes);
-            }
-          } catch (rdErr) {
-            try { await rd.cancel(); } catch (e) {}
-            throw rdErr;
-          } finally { try { rd.releaseLock(); } catch (e) {} }
-        }
-      }
-      if (got !== part.bytes) throw new Error("Ukuran unduhan " + part.label + " tidak lengkap: " + got + " dari " + part.bytes + " byte.");
-    } catch (err) {
-      target = null;
-      throw err;
-    }
-    buf = target.buffer;
-    target = null;
-  }
-  setStatus("Memvalidasi model " + part.label + "…");
-  var check = alreadyVerified ? { sizeOk: true, hashOk: true } : await verify(buf);
-  if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
-  if (!check.sizeOk || !check.hashOk) {
-    if (cacheHit && cache) { try { await cache.delete(part.url); } catch (e) {} }
-    var issues = [];
-    if (!check.sizeOk) issues.push("ukuran " + buf.byteLength + " byte, seharusnya " + part.bytes);
-    if (!check.hashOk) issues.push("SHA-256 tidak cocok");
-    throw new Error("Model " + part.label + " ditolak: " + issues.join("; ") + ". Model tidak akan dimuat ke Worker atau disimpan ke cache.");
-  }
-  /* Model segar yang sudah tervalidasi disimpan ke Cache Storage agar tidak diunduh ulang.
-     Entri cache lama yang sudah divalidasi tidak ditulis ulang. */
-  if (!cacheHit) {
-    setStatus("Menyimpan " + part.label + " ke cache browser…");
-    setBar(null);
-    var saved = await saveModelToCache(part, buf);
-    if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
-    if (!saved.ok) appendWarn("Model " + part.label + " tidak bisa disimpan ke cache browser (" + saved.why + "), jadi akan diunduh lagi lain kali. Model tetap dipakai untuk sesi ini.");
-  }
-  return { role: part.role, buf: buf, size: buf.byteLength, sizeOk: true, hashOk: true, label: part.label };
+  return window.MRModelFetcher.fetchPart(part, signal, {
+    cacheName: MODEL_CACHE_NAME,
+    setStatus: setStatus,
+    setBar: setBar,
+    appendWarn: appendWarn
+  });
 }
 
 async function blobOf(rec) {
@@ -2762,12 +2647,13 @@ async function playVp9Compat(video, audio, file, isCurrent, urlRefs) {
 async function prepareModel(opt) {
   var allowWhileBusy = !!(opt && opt.allowWhileBusy === true);
   var keepBusy = !!(opt && opt.keepBusy === true);
+  var forceWasm = !!(opt && opt.forceWasm === true);
   if (!source || (busy && !allowWhileBusy)) return;
   var model = currentModel();
   var expectedModelBytes = model.parts.reduce(function (sum, part) { return sum + part.bytes; }, 0);
   var threads = effectiveThreads(model);
-  var kimGpuGuard = gpuFlag() === "1" && isMobileKimGpuGuard(model);
-  var useGpu = effectiveGpuFlag(model);
+  var kimGpuGuard = !forceWasm && gpuFlag() === "1" && isMobileKimGpuGuard(model);
+  var useGpu = forceWasm ? "0" : effectiveGpuFlag(model);
   var nextInitKey = threads + "|" + useGpu;
   /* Di mobile/iOS Safari, memori linear WASM tidak bisa mengecil. Saat berganti ke model besar (>=50 MB seperti Kim Vocal 2),
      buat Worker baru agar Safari melepas total memori WASM sesi model sebelumnya sebelum mengalokasikan model baru. */
@@ -3445,6 +3331,31 @@ async function runGo(resume, _autoRetry) {
   var doneAudio = 0, doneMs = 0;
   pieces.forEach(function (x) { doneAudio += x.samples / SR; doneMs += x.ms || 0; });
   var piecePeakSnap = null;
+  var wasmFallbackUsed = false;
+  function canFallbackWebGpuToWasm(err) {
+    if (wasmFallbackUsed || stopFlag || batchStop || (err && err.cancel)) return false;
+    var usingGpu = !!(prepInfo && prepInfo.backend === "webgpu") || runBackend.indexOf("webgpu") >= 0;
+    return usingGpu;
+  }
+  async function recoverPieceToWasm(pIdx, pLen, curSink, reasonText) {
+    wasmFallbackUsed = true;
+    if (piecePeakSnap) peakStats = { peak: piecePeakSnap.peak, clipped: piecePeakSnap.clipped, samples: piecePeakSnap.samples };
+    try { await abortSink(curSink); } catch (eAb) {}
+    pipeOn = false;
+    uvrPipeOn = false;
+    disposeDspPool("webgpu-wasm-fallback");
+    killWorker();
+    loadedKey = "";
+    appendWarn(reasonText + " Otomatis beralih ke WASM dari bagian " + (pIdx + 1) + " tanpa mengulang dari awal.");
+    setStatus("Memulihkan sesi model ke WASM untuk bagian " + (pIdx + 1) + "…");
+    await prepareModel({ allowWhileBusy: true, keepBusy: true, forceWasm: true });
+    if (stopFlag || batchStop) return null;
+    if (!worker || !loadedKey) throw new Error("Sesi WASM cadangan gagal dimuat setelah gangguan WebGPU.");
+    runBackend = "wasm (cadangan otomatis dari WebGPU)";
+    var freshSink = await beginPiece(pIdx + 1, pLen);
+    activeSink = freshSink;
+    return freshSink;
+  }
   try {
     for (var p = startP; p < nPiece; p++) {
       await waitIfBatchPaused();
@@ -3461,30 +3372,30 @@ async function runGo(resume, _autoRetry) {
       var finished = true;
       var pipeRes = "off";
       if (pipeOn) {
-        pipeRes = await runSpleeterPiecePipelined({ p: p, nPiece: nPiece, start: start, len: len, SUBm: SUBm, total: total, model: model, sink: sink, times: times, runId: runId });
+        try {
+          pipeRes = await runSpleeterPiecePipelined({ p: p, nPiece: nPiece, start: start, len: len, SUBm: SUBm, total: total, model: model, sink: sink, times: times, runId: runId });
+        } catch (spErr) {
+          if (canFallbackWebGpuToWasm(spErr)) {
+            sink = await recoverPieceToWasm(p, len, sink, "WebGPU terganggu saat inferensi Spleeter.");
+            if (!sink) { finished = false; pipeRes = "stop"; }
+            else { pipeRes = "off"; }
+          } else {
+            throw spErr;
+          }
+        }
         if (pipeRes === "unavailable") { pipeOn = false; pipeRes = "off"; appendWarn("Worker DSP tidak bisa dibuat; memakai jalur bawaan."); }
         else if (pipeRes === "stop") finished = false;
       } else if (uvrPipeOn) {
         try {
           pipeRes = await runUvrPiecePipelined({ p: p, nPiece: nPiece, start: start, len: len, total: total, model: model, sink: sink, times: times, runId: runId });
         } catch (uvrErr) {
-          if (uvrErr && uvrErr.gpuTimeout && !stopFlag && !batchStop) {
-            /* Auto-fallback mulus tanpa kehilangan bagian yang sudah selesai: reset sink bagian ini, matikan pipeline UVR, dan lanjutkan di jalur stabil. */
-            if (piecePeakSnap) peakStats = { peak: piecePeakSnap.peak, clipped: piecePeakSnap.clipped, samples: piecePeakSnap.samples };
-            try { await abortSink(sink); } catch (eAb) {}
-            uvrPipeOn = false;
-            disposeDspPool("gpu-timeout-fallback");
-            appendWarn("WebGPU sempat macet di Safari; otomatis dilanjutkan dari bagian " + (p + 1) + " dengan jalur stabil tanpa mengulang dari awal.");
-            setStatus("Memulihkan sesi model untuk bagian " + (p + 1) + "…");
-            await prepareModel({ allowWhileBusy: true, keepBusy: true });
-            if (stopFlag || batchStop) { finished = false; pipeRes = "stop"; }
-            else if (!worker || !loadedKey) {
-              throw new Error("Sesi model tidak berhasil dipulihkan setelah timeout WebGPU.");
-            } else {
-              sink = await beginPiece(p + 1, len);
-              activeSink = sink;
-              pipeRes = "off";
-            }
+          if (canFallbackWebGpuToWasm(uvrErr)) {
+            var uvrReason = (uvrErr && uvrErr.gpuTimeout)
+              ? "WebGPU macet (timeout) saat inferensi UVR."
+              : "WebGPU terganggu saat inferensi UVR.";
+            sink = await recoverPieceToWasm(p, len, sink, uvrReason);
+            if (!sink) { finished = false; pipeRes = "stop"; }
+            else { pipeRes = "off"; }
           } else {
             throw uvrErr;
           }
@@ -3514,6 +3425,13 @@ async function runGo(resume, _autoRetry) {
         try { res = await wait; }
         catch (e) {
           if (e.cancel || stopFlag) { finished = false; break; }
+          if (canFallbackWebGpuToWasm(e)) {
+            var gpuReason = e.webgpuDeviceLost ? "Sesi WebGPU terputus." : "Inferensi WebGPU gagal.";
+            sink = await recoverPieceToWasm(p, len, sink, gpuReason);
+            if (!sink) { finished = false; break; }
+            s = -1;
+            continue;
+          }
           throw e;
         }
         var tWrite = performance.now();
@@ -4972,7 +4890,8 @@ function initFlowUi() {
       if (pwaNote) pwaNote.textContent = "Tunggu proses selesai dulu sebelum memuat ulang agar hasil tidak hilang.";
       return;
     }
-    location.reload();
+    if (typeof window.__mrApplySwUpdate === "function") window.__mrApplySwUpdate();
+    else location.reload();
   };
   if (pwaDismiss) pwaDismiss.onclick = function () {
     if (pwaBar) pwaBar.hidden = true;

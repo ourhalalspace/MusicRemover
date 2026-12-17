@@ -22,11 +22,24 @@ var ASSET_V = "110";
   var workerUrl = "coi-serviceworker.js?v=" + ASSET_V;
   var reloadKey = "mr-coi-reloaded-v" + ASSET_V;
   var hadController = !!navigator.serviceWorker.controller;
+  var swRegistration = null;
+  var applyingUpdate = false;
 
   function notifyPwaUpdate() {
     window.__vpUpdatePending = true;
     if (typeof window.__vpShowUpdateBanner === "function") window.__vpShowUpdateBanner();
   }
+
+  window.__mrApplySwUpdate = function () {
+    if (applyingUpdate) return;
+    if (swRegistration && swRegistration.waiting) {
+      applyingUpdate = true;
+      try { swRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
+      setTimeout(function () { location.reload(); }, 1500);
+      return;
+    }
+    location.reload();
+  };
 
   function reloadOnce() {
     if (self.crossOriginIsolated && hadController) {
@@ -59,10 +72,15 @@ var ASSET_V = "110";
   }
 
   navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (applyingUpdate) {
+      location.reload();
+      return;
+    }
     if (hadController) notifyPwaUpdate();
   });
 
   navigator.serviceWorker.register(workerUrl).then(function (registration) {
+    swRegistration = registration;
     if (registration.installing) watchActivation(registration.installing);
     if (registration.waiting) {
       if (hadController) notifyPwaUpdate();

@@ -6,7 +6,7 @@
 "use strict";
 var X = (typeof require !== "undefined" && typeof module !== "undefined") ? require("./exporter.js") : root.Exporter;
 
-var VIDEO_OK = ["avc1", "avc3", "hvc1", "hev1", "dvh1", "dvhe", "vp09"];
+var VIDEO_OK = ["avc1", "avc3", "hvc1", "hev1", "dvh1", "dvhe", "vp09", "av01"];
 var CONTAINERS = { trak: 1, mdia: 1, minf: 1, stbl: 1 };
 
 function tp(u, o) { return String.fromCharCode(u[o], u[o + 1], u[o + 2], u[o + 3]); }
@@ -122,9 +122,9 @@ async function analyze(file) {
   if (VIDEO_OK.indexOf(vcodec) < 0) {
     info.ok = false;
     info.reason = "Kodek video '" + vcodec.trim() + "' belum didukung untuk remux tanpa encode ulang. Audio vokal tetap bisa diekspor.";
-  } else if (vcodec === "vp09" && info.brand && /^qt\s/.test(info.brand)) {
+  } else if ((vcodec === "vp09" || vcodec === "av01") && info.brand && /^qt\s/.test(info.brand)) {
     info.ok = false;
-    info.reason = "Sumber MOV memakai VP9. VP9 hanya diizinkan untuk remux MP4; ubah sumber ke MP4 yang kompatibel atau ekspor audionya saja.";
+    info.reason = "Sumber MOV memakai " + (vcodec === "av01" ? "AV1" : "VP9") + ". Kodek ini hanya diizinkan untuk remux MP4; ubah sumber ke MP4 yang kompatibel atau ekspor audionya saja.";
   }
   return info;
 }
@@ -184,7 +184,7 @@ function estimate(info, kbps, sr) {
    Mengembalikan { blob, ext, bytes }. */
 function remux(info, audio, brand) {
   if (!info.ok) throw new Error(info.reason || "Berkas tidak bisa digabung.");
-  if (info.videoCodec === "vp09" && brand === "mov") throw new Error("VP9 dipertahankan tanpa encode ulang hanya dalam kontainer MP4. Pilih MP4 atau Sama dengan sumber.");
+  if ((info.videoCodec === "vp09" || info.videoCodec === "av01") && brand === "mov") throw new Error((info.videoCodec === "av01" ? "AV1" : "VP9") + " dipertahankan tanpa encode ulang hanya dalam kontainer MP4. Pilih MP4 atau Sama dengan sumber.");
   if (!audio.frames || !audio.frames.length) throw new Error("Audio hasil kosong.");
   var moov = info.moov;
   var ftyp = ftypFor(info, brand || "same");

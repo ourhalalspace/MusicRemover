@@ -63,6 +63,7 @@
         } else {
           for (var f2 = 0; f2 < 1024; f2++) {
             var msk2 = vData[base + f2];
+            if (!isFinite(msk2)) msk2 = 0;
             spRe[sb + f2] *= msk2;
             spIm[sb + f2] *= msk2;
           }

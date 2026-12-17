@@ -222,7 +222,7 @@ function buildSessionOpts(gpu, optLevel, nhwc) {
        Untuk MDX/UVR (TFC-TDF Conv2D), coba preferredLayout "NHWC" (jatuh kembali aman ke standar). Spleeter tetap standar. */
     var gpuEp = nhwc ? { name: "webgpu", preferredLayout: "NHWC" } : "webgpu";
     return {
-      executionProviders: [gpuEp, "wasm"],
+      executionProviders: [gpuEp],
       graphOptimizationLevel: optLevel || "basic",
       enableCpuMemArena: false,
       enableMemPattern: false
@@ -514,6 +514,12 @@ async function onInferMdx(m, mySeq) {
     vocalMs = performance.now() - t0;
     ot = res[session.outputNames[0]];
     out = takeTensorFloat32(ot);
+    if (!out || !out.buffer || out.buffer.byteLength === 0) { out = ot.data.slice(); }
+    try { ot.dispose(); } catch (e1) {}
+    if (!out.buffer || out.buffer.byteLength === 0) {
+      throw new Error("Buffer keluaran WebGPU terlepas sebelum dikirim ke halaman.");
+    }
+    ot = null; res = null;
   } finally {
     try { if (ot) ot.dispose(); } catch (e1) {}
     try { if (tensor) tensor.dispose(); } catch (e2) {}
