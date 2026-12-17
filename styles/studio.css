@@ -1444,3 +1444,21 @@ select, select option {
 }
 
 }
+
+/* Phase D — Strict CSP utility & layout classes (zero inline style attributes) */
+.mt-4 { margin-top: 4px; }
+.mt-6 { margin-top: 6px; }
+.mt-8 { margin-top: 8px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mb-0 { margin-bottom: 0; }
+.m-0 { margin: 0; }
+.break-all { word-break: break-all; }
+.topbar-logo { width: 30px; height: 30px; border-radius: 8px; }
+.topbar-logo-svg { width: 16px; height: 16px; }
+.wf-title-sm { font-size: .84rem; overflow-wrap: anywhere; }
+.btn-stop-tall { min-height: 48px; }
+.quick-thread-box { display: grid; gap: 5px; }
+.quick-thread-label { font-size: .82rem; font-weight: 660; color: var(--ink); }
+.lib-heading-sm { font-size: 1.1rem; margin-top: 2px; }
+.cache-list-reset { list-style: none; padding: 0; margin: 8px 0 0 0; }
