@@ -1,4 +1,4 @@
-/* Music Remover v1.1.0 — Model Registry & Cache Namespace Configuration.
+/* Music Remover v1.0.1 — Model Registry & Cache Namespace Configuration.
  * Classic browser + Node CommonJS compatible module (zero build step). */
 (function (root) {
   "use strict";
@@ -76,37 +76,6 @@
       note: "UVR_MDXNET_1_9703 vokal bobot float16 (n_fft 6144, dim_f 2048, compensate 1,03, input/output float32). Sering lebih bersih dari Spleeter untuk lagu pop/modern, optimal pada WebGPU HP maupun desktop.",
       parts: [
         { role: "main", label: "UVR_MDXNET_1_9703.fp16.onnx", bytes: 14871124, sha256: "21170482d5553916d6e409b46ef5d350fe98c390708f11c33ae6543f39f84e0a", url: "models/UVR_MDXNET_1_9703.fp16.onnx" }
-      ]
-    },
-    {
-      id: "kim", kind: "mdx", cfg: mdxCfg(7680, 3072, 1.009),
-      label: "Kim Vocal 2",
-      bytesLabel: "63,7 MB",
-      shortDesc: "Pemisahan vokal paling detail (MDX-Net besar FP32), komputasi & RAM paling berat — disarankan untuk PC/Mac.",
-      qualityLabel: "Detail Tertinggi · Berat",
-      precisionLabel: "FP32 penuh",
-      memLabel: "Komputasi Berat · RAM Tinggi",
-      note: "Model besar FP32 dengan detail vokal paling kaya (n_fft 7680, dim_f 3072, compensate 1,009), tetapi paling berat secara komputasi dan memori. Disarankan untuk PC/Mac atau perangkat ber-RAM besar.",
-      parts: [
-        { role: "main", label: "Kim_Vocal_2.onnx", bytes: 66759214, sha256: "ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b", url: "https://huggingface.co/Blane187/all_public_uvr_models/resolve/fddec39677560e41e3194f24a9e4c4cd32ef0e83/Kim_Vocal_2.onnx" }
-      ]
-    },
-    {
-      id: "kim16", kind: "mdx", cfg: mdxCfg(7680, 3072, 1.009),
-      label: "Kim Vocal 2 fp16",
-      bytesLabel: "31,8 MB",
-      shortDesc: "Detail vokal Kim Vocal 2 dengan ukuran & RAM setengah FP32 — disarankan untuk perangkat kencang / WebGPU.",
-      qualityLabel: "Detail Tertinggi · Ringkas",
-      precisionLabel: "Bobot FP16 · I/O FP32",
-      memLabel: "Komputasi Berat · RAM Sedang",
-      note: "Kim Vocal 2 bobot float16 (setengah ukuran & RAM, input/output tetap float32). Kualitas vokal hampir identik dengan FP32 dengan beban memori jauh lebih aman untuk HP kelas menengah-atas dan laptop.",
-      parts: [
-        {
-          role: "main", label: "Kim_Vocal_2.fp16.onnx", bytes: 33398584,
-          sha256: "4751039bb3c9424aab3405f9a4b67571823ed652eba76246c618343c162e82bb",
-          url: "models/Kim_Vocal_2.fp16.onnx",
-          urls: ["models/Kim_Vocal_2.fp16.onnx.part1", "models/Kim_Vocal_2.fp16.onnx.part2"]
-        }
       ]
     }
   ];

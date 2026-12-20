@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#e7eff9">
 <meta name="color-scheme" content="light">
 <script src="theme.js?v=101"></script>
+<script src="i18n.js?v=101"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=101">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=101">
@@ -171,6 +172,9 @@ var ASSET_V = "101";
         <h1 class="studio-view-title" id="studioViewTitle">Vocal Studio</h1>
       </div>
       <div class="studio-topbar-right">
+        <button class="topbar-icon-btn topbar-lang-btn" id="topbarLang" type="button" aria-label="Ganti bahasa" title="Bahasa: Indonesia / English">
+          <span id="topbarLangCode" class="lang-code" translate="no">ID</span>
+        </button>
         <button class="topbar-icon-btn" id="topbarTheme" type="button" aria-label="Ganti tema">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           <span>Glass</span>
@@ -603,7 +607,7 @@ var ASSET_V = "101";
 
         <footer class="studio-footer">
           <p id="ver">Music Remover · versi 1.0.1</p>
-          Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), UVR 9703 fp16, dan Kim Vocal 2 (fp32/fp16). ONNX Runtime Web 1.22.0 · WASM/WebGPU · 100% lokal di perangkat.
+          <span id="footerDesc">Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), dan UVR 9703 fp16. ONNX Runtime Web 1.22.0 · WASM/WebGPU · 100% lokal di perangkat.</span>
         </footer>
       </section>
 
@@ -713,6 +717,8 @@ var ASSET_V = "101";
   <h3 id="setTampilan">1. Tampilan</h3>
   <div class="set-row"><label for="themePref">Tema</label><select id="themePref" aria-describedby="themeNote"><option value="light">Terang (Liquid Glass · bawaan)</option><option value="dark">Gelap (Midnight Glass)</option><option value="auto">Ikuti sistem perangkat</option></select></div>
   <p id="themeNote" class="sub" role="status" aria-live="polite"></p>
+  <div class="set-sub-divider"></div>
+  <div class="set-row"><label for="langPref">Bahasa</label><select id="langPref" aria-label="Bahasa antarmuka"><option value="id" translate="no">Bahasa Indonesia</option><option value="en" translate="no">English</option></select></div>
 </section>
 <section class="set-group" aria-labelledby="setPengalaman">
   <h3 id="setPengalaman">2. Pengalaman (Layar &amp; Notifikasi)</h3>
@@ -770,16 +776,6 @@ var ASSET_V = "101";
         <input id="webgpu" type="checkbox" role="switch" class="switch" aria-describedby="webgpuNote" disabled></div>
         <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
       </div>
-      <div class="gpu-row" id="kimMobileRow">
-        <label for="kimMobileMode">Mode Kim Vocal 2 (khusus perangkat mobile)
-          <select id="kimMobileMode">
-            <option value="wasm-ext-4" selected>WASM Cepat — 4 thread, extended (aman, disarankan)</option>
-            <option value="wasm-ext-2">WASM Hemat — 2 thread, extended (paling hemat RAM)</option>
-            <option value="webgpu-force">Paksa WebGPU (Eksperimental — risiko muat ulang tab di HP)</option>
-          </select>
-        </label>
-        <p id="kimMobileNote" class="sub">Khusus Kim Vocal 2 di HP/tablet. Kualitas FP32 identik.</p>
-      </div>
     </section>
 
     <section class="perf-group" aria-labelledby="perfGrpPipe">
@@ -802,7 +798,6 @@ var ASSET_V = "101";
         </label>
         <p id="uvrDepthNote" class="sub">Pilih 2 chunk (hemat memori) bila tab browser memuat ulang sendiri.</p>
       </div>
-      <p id="pipeNoneNote" class="sub" hidden>Pipeline paralel DSP–GPU dinonaktifkan untuk Kim Vocal 2 di mobile agar alokasi memori tetap terkendali.</p>
     </section>
 
     <section class="perf-group" aria-labelledby="perfGrpCompute">
@@ -946,8 +941,7 @@ function saveProcessSettings() {
       spPipe: spPipePref ? "1" : "0",
       uvrPipe: uvrPipePref ? "1" : "0",
       uvrDepth: uvrDepthEl ? uvrDepthEl.value : "2",
-      spDepth: spDepthEl.value,
-      kimMobileMode: kimModeEl ? kimModeEl.value : "wasm-ext-4"
+      spDepth: spDepthEl.value
     }));
   } catch (e) {}
 }
@@ -955,7 +949,6 @@ var hasSavedWebgpuPref = false;
 function restoreProcessSettings() {
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(PROCESS_SETTINGS_KEY) || "null"); } catch (e) {}
-  var defaultKimMode = (navigator.hardwareConcurrency || 4) >= 4 ? "wasm-ext-4" : "wasm-ext-2";
   var defaultSpDepth = IS_LOW_RAM_MOBILE ? "2" : "3";
   var defaultUvrDepth = (!IS_MOBILE && (!DEV_MEM_GB || DEV_MEM_GB >= 8)) ? "3" : "2";
   if (saved) {
@@ -979,23 +972,17 @@ function restoreProcessSettings() {
       uvrDepthEl.value = ["2", "3"].indexOf(String(saved.uvrDepth)) >= 0 ? String(saved.uvrDepth) : defaultUvrDepth;
     }
     spDepthEl.value = ["2", "3"].indexOf(String(saved.spDepth)) >= 0 ? String(saved.spDepth) : defaultSpDepth;
-    if (kimModeEl) {
-      kimModeEl.value = ["wasm-ext-4", "wasm-ext-2", "webgpu-force"].indexOf(String(saved.kimMobileMode)) >= 0
-        ? String(saved.kimMobileMode) : defaultKimMode;
-    }
   } else if (IS_MOBILE) {
     $("pcsel").value = "1";
     uvrPipePref = false;
     if (uvrPipeEl) uvrPipeEl.checked = false;
     if (uvrDepthEl) uvrDepthEl.value = defaultUvrDepth;
     spDepthEl.value = defaultSpDepth;
-    if (kimModeEl) kimModeEl.value = defaultKimMode;
   } else {
     uvrPipePref = true;
     if (uvrPipeEl) uvrPipeEl.checked = true;
     if (uvrDepthEl) uvrDepthEl.value = defaultUvrDepth;
     spDepthEl.value = defaultSpDepth;
-    if (kimModeEl) kimModeEl.value = defaultKimMode;
   }
 }
 function applyPiece() {
@@ -1029,7 +1016,6 @@ var spPipeEl = $("spPipe");
 var uvrPipeEl = $("uvrPipe");
 var uvrDepthEl = $("uvrDepth");
 var spDepthEl = $("spDepth");
-var kimModeEl = $("kimMobileMode");
 var spPipePref = true, uvrPipePref = true, uvrLastChunk = null;
 var gpuEl = $("webgpu"), gpuSupport = { state: "checking", reason: "", limits: null };
 var worker = null, pending = null, loadedKey = "", prepInfo = null;
@@ -1049,8 +1035,7 @@ function cancelWatchdogMs(model, backend, pendingOp) {
   if (pendingOp === "inited" || pendingOp === "loaded" || pendingOp === "warmed") return 6000;
   var base = 10000;
   var id = model && model.id ? model.id : "";
-  if (id === "kim" || id === "kim16") base = backend === "webgpu" ? 10000 : 18000;
-  else if (id === "sp32" || id === "sp16") base = backend === "webgpu" ? 8000 : 14000;
+  if (id === "sp32" || id === "sp16") base = backend === "webgpu" ? 8000 : 14000;
   else base = backend === "webgpu" ? 6000 : 10000;
   if (IS_MOBILE && backend !== "webgpu" && base < 15000) base += 4000;
   return base;
@@ -1392,35 +1377,10 @@ function paintDetail() {
 }
 /* ---------- WebGPU (opsional, bawaan mati) ---------- */
 function gpuFlag() { return gpuEl && gpuEl.checked ? "1" : "0"; }
-/* Di perangkat mobile/iPhone (RAM unified ketat), Kim Vocal 2 (66,7 MB / 31,9 MB, 3072x256) memakai menu mode tersendiri:
-   - wasm-ext-4 / wasm-ext-2: WASM hemat memori (extended, 4 atau 2 thread) — aman bebas refresh (bawaan)
-   - webgpu-force: paksa WebGPU eksperimental (tanpa pipeline DSP-GPU, risiko muat ulang tab di HP) */
-function isKimMobileModel(model) {
-  return !!(IS_MOBILE && model && (model.id === "kim" || model.id === "kim16"));
-}
-function kimMobilePref() {
-  if (kimModeEl && (kimModeEl.value === "wasm-ext-4" || kimModeEl.value === "wasm-ext-2" || kimModeEl.value === "webgpu-force")) return kimModeEl.value;
-  return (navigator.hardwareConcurrency || 4) >= 4 ? "wasm-ext-4" : "wasm-ext-2";
-}
-function isMobileKimGpuGuard(model) {
-  return isKimMobileModel(model) && kimMobilePref() !== "webgpu-force";
-}
-function effectiveGpuFlag(model) {
-  var m = model || currentModel();
-  if (isKimMobileModel(m)) {
-    if (kimMobilePref() === "webgpu-force") return gpuSupport.state === "ok" ? "1" : "0";
-    return "0";
-  }
+function effectiveGpuFlag() {
   return gpuFlag();
 }
-function effectiveThreads(model) {
-  var m = model || currentModel();
-  if (isMobileKimGpuGuard(m)) {
-    if (kimMobilePref() === "wasm-ext-2") return 2;
-    /* Kim FP32 (63.7 MB) dibatasi maks 3 thread di mobile untuk cegah overhead arena pthread Safari; Kim FP16 (31.8 MB) aman hingga 4 thread. */
-    var cap = m && m.id === "kim" ? 3 : 4;
-    return Math.min(cap, Math.max(1, navigator.hardwareConcurrency || 4));
-  }
+function effectiveThreads() {
   return threadEl.value | 0;
 }
 function backendLabel(info) {
@@ -1446,17 +1406,9 @@ function paintGpu() {
   }
   var locked = anyBusy();
   gpuEl.disabled = locked;
-  var mNow = currentModel();
-  var kimExtra = "";
-  if (isKimMobileModel(mNow)) {
-    kimExtra = kimMobilePref() === "webgpu-force"
-      ? " Mode Kim Vocal 2 sedang di Paksa WebGPU (eksperimental — risiko muat ulang tab di HP)."
-      : (gpuEl.checked ? " Khusus Kim Vocal 2 di perangkat mobile mengikuti menu Mode Kim Vocal 2 (WASM hemat memori)." : "");
-  }
   note.textContent = (gpuEl.checked
     ? "WebGPU nyala. Model memakai GPU; operator yang belum didukung GPU otomatis memakai WASM, dan bila GPU gagal sesi kembali ke WASM."
     : "WebGPU mati. Inferensi memakai WASM, jalur bawaan yang sudah teruji.")
-    + kimExtra
     + " Mengubah saklar melepas model; model dimuat ulang saat proses dimulai."
     + (locked ? " Tidak bisa diubah saat proses berjalan." : "");
   syncPipeUi();
@@ -1467,13 +1419,9 @@ function syncPipeUi() {
   var locked = anyBusy();
   var isSp = m.kind === "spleeter";
   var isUvr = m.kind === "mdx";
-  var isKimMobile = isKimMobileModel(m);
-  var spRow = $("spPipeRow"), uvrRow = $("uvrPipeRow"), kimRow = $("kimMobileRow"), noneNote = $("pipeNoneNote");
+  var spRow = $("spPipeRow"), uvrRow = $("uvrPipeRow");
   if (spRow) spRow.hidden = !isSp;
-  if (uvrRow) uvrRow.hidden = !isUvr || isKimMobile;
-  if (kimRow) kimRow.hidden = !isKimMobile;
-  if (noneNote) noneNote.hidden = !isKimMobile;
-  if (kimModeEl) kimModeEl.disabled = locked || !isKimMobile;
+  if (uvrRow) uvrRow.hidden = !isUvr;
   if (isSp) {
     spPipeEl.disabled = locked;
     spPipeEl.checked = spPipePref;
@@ -1490,18 +1438,12 @@ function syncPipeUi() {
     spPipeEl.disabled = true;
     spDepthEl.disabled = true;
     var uvrN2 = $("uvrPipeNote");
-    if (isKimMobile) {
-      uvrPipeEl.checked = false;
-      uvrPipeEl.disabled = true;
-      if (uvrDepthEl) uvrDepthEl.disabled = true;
-    } else {
-      uvrPipeEl.disabled = locked;
-      uvrPipeEl.checked = uvrPipePref;
-      if (uvrDepthEl) uvrDepthEl.disabled = locked || !uvrPipePref;
-      if (uvrN2) uvrN2.textContent = IS_MOBILE
-        ? "Mempercepat proses UVR 9482 / 9703 + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU — kualitas audio tetap sama. Bawaan mobile mati demi stabilitas di HP RAM/GPU terbatas, namun aman dicoba nyalakan di HP modern; matikan kembali jika proses terasa berat atau macet."
-        : "Mempercepat proses UVR 9482 / 9703 + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU di dua Worker persisten — kualitas audio tetap sama.";
-    }
+    uvrPipeEl.disabled = locked;
+    uvrPipeEl.checked = uvrPipePref;
+    if (uvrDepthEl) uvrDepthEl.disabled = locked || !uvrPipePref;
+    if (uvrN2) uvrN2.textContent = IS_MOBILE
+      ? "Mempercepat proses UVR 9482 / 9703 + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU — kualitas audio tetap sama. Bawaan mobile mati demi stabilitas di HP RAM/GPU terbatas, namun aman dicoba nyalakan di HP modern; matikan kembali jika proses terasa berat atau macet."
+      : "Mempercepat proses UVR 9482 / 9703 + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU di dua Worker persisten — kualitas audio tetap sama.";
   } else {
     spPipeEl.checked = false; spPipeEl.disabled = true;
     uvrPipeEl.checked = false; uvrPipeEl.disabled = true;
@@ -1604,21 +1546,6 @@ function setupGpuSwitch() {
     if (typeof paintQuickSummary === "function") paintQuickSummary();
     if (typeof paintHeavyHint === "function") paintHeavyHint();
     if (typeof paintEta === "function") paintEta();
-    if (typeof paintPreset === "function") paintPreset();
-    paintDiag();
-  };
-  if (kimModeEl) kimModeEl.onchange = function () {
-    if (anyBusy()) { restoreProcessSettings(); return; }
-    saveProcessSettings();
-    if ((worker || loadedKey) && isKimMobileModel(currentModel())) {
-      killWorker();
-      setStatus("Sesi Kim Vocal 2 dilepas karena Mode Kim berubah.");
-      setBusy(false);
-    }
-    paintGpu();
-    if (typeof paintDetail === "function") paintDetail();
-    if (typeof paintQuickSummary === "function") paintQuickSummary();
-    if (typeof paintHeavyHint === "function") paintHeavyHint();
     if (typeof paintPreset === "function") paintPreset();
     paintDiag();
   };
@@ -1757,10 +1684,6 @@ async function runGpuBench() {
   if (anyBusy() || gpuSupport.state !== "ok") return;
   if (!source) { out.textContent = "Pilih berkas audio dulu; uji memakai 15 detik dari tengah berkas."; return; }
   var model = currentModel(), threads = effectiveThreads(model);
-  if (isMobileKimGpuGuard(model)) {
-    out.textContent = "Uji WebGPU dilewati untuk " + model.label + " di perangkat mobile karena aktivasi model ini melebihi batas memori WebGPU perangkat mobile. Pilih Spleeter atau UVR 9482 / 9703 fp16 untuk uji WebGPU.";
-    return;
-  }
   var total = source.samples;
   var ss = Math.max(0, Math.floor((total / 2) / SUB) * SUB);
   if (ss + 2 * SR > total) ss = 0;
@@ -1904,12 +1827,10 @@ function lookupPersistedRtf(modelId, threads, btag) {
 function activePerfSummaryText() {
   var m = currentModel();
   var gOn = !!(effectiveGpuFlag(m) === "1" && gpuSupport.state === "ok");
-  var bTxt = gOn
-    ? (isKimMobileModel(m) ? "WebGPU (eksperimental)" : "WebGPU")
-    : (isMobileKimGpuGuard(m) ? "WASM (aman mobile)" : "WASM");
+  var bTxt = gOn ? "WebGPU" : "WASM";
   if (gOn && m && m.kind === "spleeter") {
     bTxt += spPipePref ? (" · Pipeline " + (spDepthEl ? spDepthEl.value : "3") + " jendela") : " · Pipeline mati";
-  } else if (gOn && m && m.kind === "mdx" && !isKimMobileModel(m)) {
+  } else if (gOn && m && m.kind === "mdx") {
     bTxt += uvrPipePref ? (" · Pipeline " + (uvrDepthEl ? uvrDepthEl.value : "2") + " chunk") : " · Pipeline mati";
   }
   return bTxt;
@@ -1926,26 +1847,12 @@ function paintQuickSummary() {
 function paintHeavyHint() {
   var el = $("heavyHint");
   if (!el) return;
-  var m = currentModel();
   var pcs = $("pcsel");
   var pieceVal = pcs ? pcs.value : "2";
   var durSec = (source && source.samples) ? (source.samples / SR) : 0;
   var tips = [];
-  if (m && (m.id === "kim" || m.id === "kim16")) {
-    if (IS_MOBILE) {
-      if (kimMobilePref() === "webgpu-force") {
-        tips.push("Peringatan " + m.label + ": Paksa WebGPU (Eksperimental) aktif di perangkat mobile. Aktivasi model ini sangat besar dan berisiko membuat browser memuat ulang tab; kembali ke WASM Cepat di Performa & Diagnostik bila tab tertutup.");
-      } else {
-        tips.push("Info " + m.label + ": di HP/tablet otomatis berjalan lewat WASM (" + effectiveThreads(m) + " thread, extended) agar browser tetap stabil. Cocok untuk klip pendek atau PC/laptop; untuk lagu penuh di HP disarankan Spleeter atau UVR 9482 / 9703 fp16.");
-      }
-    } else {
-      var d3 = !!(uvrPipePref && uvrDepthEl && uvrDepthEl.value === "3");
-      if (d3 || pieceVal === "0" || Number(pieceVal) >= 5) {
-        tips.push("Tips stabilitas " + m.label + ": model ini memakai memori besar. Untuk mencegah browser kehabisan memori, disarankan Buffer paralel UVR = 2 chunk dan segmen 1–2 menit.");
-      }
-    }
-  } else if (IS_MOBILE && pieceVal === "0" && (durSec === 0 || durSec >= 240)) {
-    tips.push("Tips stabilitas: 'Tanpa pecah' menahan seluruh hasil di memori sekaligus. Untuk audio panjang di HP/tablet, segmen 1–2 menit lebih aman.");
+  if (IS_MOBILE && pieceVal === "0" && (durSec === 0 || durSec >= 240)) {
+    tips.push("Tips stabilitas: 'Tanpa pecah' menyimpan seluruh hasil sekaligus. Untuk audio panjang di HP/tablet, segmen 1–2 menit lebih aman.");
   }
   if (tips.length) {
     el.textContent = tips.join(" ");
@@ -2825,7 +2732,7 @@ function paintDiag() {
   L.push("Music Remover 1.0.1 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
-  L.push("Model dipilih: " + currentModel().label + (isKimMobileModel(currentModel()) ? " (mode mobile: " + kimMobilePref() + ")" : ""));
+  L.push("Model dipilih: " + currentModel().label);
   L.push("Thread diminta: " + effectiveThreads(currentModel()) + (prepInfo ? " · aktif di runtime: " + prepInfo.envThreads : " · belum ada sesi aktif"));
   L.push("crossOriginIsolated: " + !!self.crossOriginIsolated + " · SharedArrayBuffer: " + (typeof SharedArrayBuffer === "function") + " · logical processor: " + (navigator.hardwareConcurrency || "tidak dilaporkan"));
   L.push("Encoder MP3 lokal (lib/lame.min.js): " + (mp3CacheState === "cached" ? "siap offline (tersimpan di cache)" : (mp3CacheState === "missing" ? "belum di-cache (muat ulang sekali saat online)" : (mp3CacheState === "checking" ? "memeriksa cache…" : "Cache API tidak tersedia"))));
@@ -3731,11 +3638,10 @@ async function prepareModel(opt) {
   var model = currentModel();
   var expectedModelBytes = model.parts.reduce(function (sum, part) { return sum + part.bytes; }, 0);
   var threads = effectiveThreads(model);
-  var kimGpuGuard = gpuFlag() === "1" && isMobileKimGpuGuard(model);
   var useGpu = effectiveGpuFlag(model);
   var nextInitKey = threads + "|" + useGpu;
-  /* Di mobile/iOS Safari, memori linear WASM tidak bisa mengecil. Saat berganti ke model besar (>=50 MB seperti Kim Vocal 2),
-     buat Worker baru agar Safari melepas total memori WASM sesi model sebelumnya sebelum mengalokasikan model baru. */
+  /* Di mobile, memori linear WASM tidak bisa mengecil. Saat berganti ke model besar (>=50 MB),
+     buat Worker baru agar browser melepas total memori WASM sesi model sebelumnya. */
   var reuseWorker = !!(worker && workerInitKey === nextInitKey && !(IS_MOBILE && expectedModelBytes >= 50000000 && loadedKey));
   modelPrepBusy = true;
   lastModelLoadErr = { modelId: "", text: "" };
@@ -3814,20 +3720,15 @@ async function prepareModel(opt) {
     prepInfo.modelPrepMs = performance.now() - prepStartAt;
     prepInfo.warmMs = 0; prepInfo.warmNote = ""; prepInfo.dspNote = "";
     if ((model.kind === "spleeter" || model.kind === "mdx") && prepInfo.backend === "webgpu") {
-      var skipMobileKimWarm = IS_MOBILE && (model.id === "kim" || model.id === "kim16");
-      if (!skipMobileKimWarm) {
-        setStatus("Pemanasan WebGPU (sekali per sesi model)…");
-        try {
-          var warmWait = waitOp("warmed");
-          worker.postMessage({ op: "warmSp", splits: model.kind === "spleeter" ? 2 : 0 });
-          var wr = await warmWait;
-          prepInfo.warmMs = wr.ms || 0; prepInfo.warmNote = wr.note || "";
-        } catch (we) {
-          if (we && we.cancel) throw we;
-          prepInfo.warmNote = "Pemanasan gagal (" + ((we && we.message) || we) + ").";
-        }
-      } else {
-        prepInfo.warmNote = "Dilewati di mobile untuk hemat RAM Kim Vocal 2 (shader dikompilasi di chunk 1).";
+      setStatus("Pemanasan WebGPU (sekali per sesi model)…");
+      try {
+        var warmWait = waitOp("warmed");
+        worker.postMessage({ op: "warmSp", splits: model.kind === "spleeter" ? 2 : 0 });
+        var wr = await warmWait;
+        prepInfo.warmMs = wr.ms || 0; prepInfo.warmNote = wr.note || "";
+      } catch (we) {
+        if (we && we.cancel) throw we;
+        prepInfo.warmNote = "Pemanasan gagal (" + ((we && we.message) || we) + ").";
       }
       var modelAndWarmDoneAt = performance.now();
       if (earlyDspPromise) {
@@ -3871,11 +3772,6 @@ async function prepareModel(opt) {
       setWarn("Kamu memilih " + ask + " threads; yang aktif saat ini " + got + ". " + reason + " Pilihan " + ask + " tetap tersimpan; kualitas model tidak diturunkan.");
     } else if (ask > 1 && (navigator.hardwareConcurrency || 1) < ask) {
       setWarn("Thread " + ask + " dipilih meski perangkat melaporkan hanya " + (navigator.hardwareConcurrency || 1) + " logical processor. Kecepatan bisa tidak meningkat; kualitas model tetap sama.");
-    }
-    if (kimGpuGuard) {
-      appendWarn("Di perangkat mobile, Kim Vocal 2 otomatis dijalankan lewat WASM (CPU) meski saklar WebGPU menyala, untuk mencegah browser memuat ulang tab karena batas memori GPU. Kualitas FP32 identik; Spleeter & UVR 9482 / 9703 tetap memakai WebGPU.");
-    } else if (isKimMobileModel(model) && kimMobilePref() === "webgpu-force") {
-      appendWarn("Mode eksperimental Paksa WebGPU aktif untuk Kim Vocal 2 di perangkat mobile. Bila tab browser memuat ulang sendiri, kembalikan ke WASM Cepat di Performa & Diagnostik.");
     }
     if (useGpu === "1" && prepInfo.backend !== "webgpu") {
       appendWarn("WebGPU diminta tetapi tidak dipakai penuh (" + backendLabel(prepInfo) + ")." + (prepInfo.gpuNote ? " " + prepInfo.gpuNote : "") + " Kualitas model tidak berubah.");
@@ -6163,8 +6059,7 @@ function presetSelState() {
     spPipe: spPipePref ? "1" : "0",
     spDepth: spDepthEl ? String(spDepthEl.value) : "3",
     uvrPipe: uvrPipePref ? "1" : "0",
-    uvrDepth: uvrDepthEl ? String(uvrDepthEl.value) : "2",
-    kimMobileMode: kimModeEl ? String(kimModeEl.value) : "wasm-ext-4"
+    uvrDepth: uvrDepthEl ? String(uvrDepthEl.value) : "2"
   };
 }
 var presetDelTimer = 0;
@@ -6215,9 +6110,6 @@ function applyPreset(id) {
     var wantGpu = p.webgpu === "1";
     if (gpuEl.checked !== wantGpu) { gpuEl.checked = wantGpu; gpuEl.onchange(); }
   }
-  if (p.kimMobileMode != null && kimModeEl && ["wasm-ext-4", "wasm-ext-2", "webgpu-force"].indexOf(p.kimMobileMode) >= 0) {
-    if (kimModeEl.value !== p.kimMobileMode) { kimModeEl.value = p.kimMobileMode; kimModeEl.onchange(); }
-  }
   if (p.spPipe != null) spPipePref = p.spPipe === "1";
   if (p.spDepth != null && ["2", "3"].indexOf(p.spDepth) >= 0 && spDepthEl) spDepthEl.value = p.spDepth;
   if (p.uvrPipe != null) uvrPipePref = p.uvrPipe === "1";
@@ -6264,8 +6156,7 @@ function commitPresetName() {
   var st = presetSelState();
   var payload = {
     name: name, model: st.model, threads: st.threads, piece: st.piece, custom: st.custom,
-    webgpu: st.webgpu, spPipe: st.spPipe, spDepth: st.spDepth, uvrPipe: st.uvrPipe, uvrDepth: st.uvrDepth,
-    kimMobileMode: st.kimMobileMode
+    webgpu: st.webgpu, spPipe: st.spPipe, spDepth: st.spDepth, uvrPipe: st.uvrPipe, uvrDepth: st.uvrDepth
   };
   var r;
   if (presetEditMode === "edit" && presetEditingId && typeof VPC.updatePresetById === "function") {
@@ -6668,6 +6559,15 @@ syncAuxUi();
   paint(T.state());
   sel.addEventListener("change", function () { T.set(sel.value); });
   T.onChange(paint);
+})();
+
+(function () {
+  var I = window.MRI18n;
+  if (!I) return;
+  var btn = $("topbarLang"), sel = $("langPref");
+  if (btn) btn.addEventListener("click", function () { I.toggleLang(); });
+  if (sel) sel.addEventListener("change", function () { I.setLang(sel.value); });
+  I.applyDom();
 })();
 
 initHistoryUi();

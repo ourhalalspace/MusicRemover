@@ -1,4 +1,4 @@
-/* Music Remover v1.1.0 — kenyamanan fitur.
+/* Music Remover v1.0.0 — kenyamanan fitur.
    Hanya logika murni (tanpa DOM, tanpa DSP). Jalur pemrosesan audio tidak disentuh;
    preset buatan pengguna hanya memilih opsi yang sudah ada di UI. */
 (function (root) {
@@ -46,9 +46,6 @@
     if (src.spDepth === "2" || src.spDepth === "3") dst.spDepth = src.spDepth;
     if (src.uvrPipe === "0" || src.uvrPipe === "1") dst.uvrPipe = src.uvrPipe;
     if (src.uvrDepth === "2" || src.uvrDepth === "3") dst.uvrDepth = src.uvrDepth;
-    if (src.kimMobileMode === "wasm-ext-4" || src.kimMobileMode === "wasm-ext-2" || src.kimMobileMode === "webgpu-force") {
-      dst.kimMobileMode = src.kimMobileMode;
-    }
     return dst;
   }
   function normalizePresets(raw) {
@@ -113,7 +110,6 @@
       if (p.spDepth != null && sel.spDepth != null && p.spDepth !== String(sel.spDepth)) return;
       if (p.uvrPipe != null && sel.uvrPipe != null && p.uvrPipe !== String(sel.uvrPipe)) return;
       if (p.uvrDepth != null && sel.uvrDepth != null && p.uvrDepth !== String(sel.uvrDepth)) return;
-      if (p.kimMobileMode != null && sel.kimMobileMode != null && p.kimMobileMode !== String(sel.kimMobileMode)) return;
       found = p.id;
     });
     return found;
@@ -122,7 +118,7 @@
     if (!preset) {
       return count
         ? "Mode manual aktif. Pilih preset tersimpan, atau tekan Buat preset untuk menyimpan setelan ini."
-        : "Belum ada preset tersimpan. Atur model & performa sesuai kebutuhan, lalu tekan Buat.";
+        : "Belum ada preset tersimpan. Atur model & performa sesuai kebutuhan, lalu tekan Buat preset.";
     }
     return "Preset " + preset.name + " aktif: " + modelLabel + (perfLabel ? " · " + perfLabel : "") + " · " + preset.threads + " thread · Segmen " + pieceLabel + ".";
   }
