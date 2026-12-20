@@ -787,7 +787,7 @@ var ASSET_V = "101";
       <div class="gpu-row" id="spPipeRow">
         <div class="gpu-head"><label for="spPipe">Mode cepat paralel DSP–GPU — Spleeter</label>
         <input id="spPipe" type="checkbox" role="switch" class="switch" aria-describedby="spPipeNote" checked></div>
-        <p id="spPipeNote" class="sub">Khusus Spleeter + WebGPU. Kualitas audio sama.</p>
+        <p id="spPipeNote" class="sub">Mempercepat proses Spleeter + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU — kualitas audio tetap sama.</p>
         <label for="spDepth" style="margin-top:6px">Buffer paralel Spleeter (kedalaman pipeline)
           <select id="spDepth"><option value="3" selected>3 jendela (cepat, bawaan)</option><option value="2">2 jendela (hemat memori)</option></select>
         </label>
@@ -796,7 +796,7 @@ var ASSET_V = "101";
       <div class="gpu-row" id="uvrPipeRow">
         <div class="gpu-head"><label for="uvrPipe">Mode cepat paralel DSP–GPU — UVR 9482 / 9703</label>
         <input id="uvrPipe" type="checkbox" role="switch" class="switch" aria-describedby="uvrPipeNote"></div>
-        <p id="uvrPipeNote" class="sub">Opsional untuk UVR 9482 / 9703 + WebGPU. Kualitas audio identik.</p>
+        <p id="uvrPipeNote" class="sub">Mempercepat proses UVR 9482 / 9703 + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU — kualitas audio tetap sama.</p>
         <label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
           <select id="uvrDepth"><option value="3">3 chunk (cepat)</option><option value="2" selected>2 chunk (hemat memori, bawaan)</option></select>
         </label>
@@ -1004,9 +1004,9 @@ function applyPiece() {
   var noSplit = $("pcsel").value === "0";
   var mins = noSplit ? 0 : PIECE / SR / 60;
   $("pcnote").textContent = noSplit
-    ? "Tanpa pecah: satu hasil WAV utuh untuk seluruh audio. Demi membatasi RAM dan menjaga kualitas, inferensi model tetap berjalan dalam jendela internal " + subText(currentModel()) + "; ini tidak mengubah presisi atau kualitas model. Satu file hasil yang sangat besar tetap dapat membebani penyimpanan dan memori."
-    : "Panjang hasil per bagian " + clock(PIECE / SR) + ". Perkiraan WAV sekitar " + Math.round(mins * 10.6)
-      + " MB. Hasil disimpan ke OPFS, lalu IndexedDB bila OPFS gagal; memori hanya fallback terakhir dengan batas. Jendela inferensi internal tetap " + subText(currentModel()) + " agar penggunaan RAM terkendali.";
+    ? "Tanpa pecah: seluruh audio digabung menjadi satu hasil utuh (disimpan sementara di penyimpanan lokal sebelum diekspor). Agar RAM tetap hemat dan kualitas tidak berubah, pemrosesan model tetap berjalan per jendela internal " + subText(currentModel()) + ". Untuk file sangat panjang/besar, mode pecah lebih aman bagi memori dan ruang penyimpanan."
+    : "Panjang hasil per bagian " + clock(PIECE / SR) + ". Perkiraan ruang sementara sekitar " + Math.round(mins * 10.6)
+      + " MB per bagian (disimpan di OPFS/IndexedDB agar RAM tetap ringan). Jendela pemrosesan internal tetap " + subText(currentModel()) + " dengan kualitas audio yang sama.";
   if (typeof source !== "undefined" && source) {
     source.pieces = Math.ceil(source.samples / PIECE);
     source.note = source.note.replace(/\d+ (?:pecahan|bagian)/, source.pieces + (source.pieces === 1 ? " bagian" : " bagian"));
@@ -1482,7 +1482,9 @@ function syncPipeUi() {
     uvrPipeEl.disabled = true;
     if (uvrDepthEl) uvrDepthEl.disabled = true;
     var spN = $("spPipeNote");
-    if (spN) spN.textContent = "Khusus model Spleeter + WebGPU. Menjalankan STFT & ISTFT di dua Worker persisten paralel dengan GPU. Kualitas audio sama.";
+    if (spN) spN.textContent = IS_MOBILE
+      ? "Mempercepat proses Spleeter + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU — kualitas audio tetap sama. Aman dipakai di HP modern; jika file sangat panjang terasa berat, turunkan ke 2 jendela atau matikan."
+      : "Mempercepat proses Spleeter + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU di dua Worker persisten — kualitas audio tetap sama.";
   } else if (isUvr) {
     spPipeEl.checked = false;
     spPipeEl.disabled = true;
@@ -1497,8 +1499,8 @@ function syncPipeUi() {
       uvrPipeEl.checked = uvrPipePref;
       if (uvrDepthEl) uvrDepthEl.disabled = locked || !uvrPipePref;
       if (uvrN2) uvrN2.textContent = IS_MOBILE
-        ? "Opsional untuk UVR 9482 / 9703 + WebGPU. Di perangkat mobile disarankan mati (bawaan) agar GPU tidak macet di tengah lagu; selisih waktu <3%."
-        : "Aktif untuk model UVR + WebGPU. Menjalankan STFT & ISTFT chunk di dua Worker persisten paralel dengan GPU. Kualitas FP32 identik.";
+        ? "Mempercepat proses UVR 9482 / 9703 + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU — kualitas audio tetap sama. Bawaan mobile mati demi stabilitas di HP RAM/GPU terbatas, namun aman dicoba nyalakan di HP modern; matikan kembali jika proses terasa berat atau macet."
+        : "Mempercepat proses UVR 9482 / 9703 + WebGPU dengan menjalankan olah audio (STFT/ISTFT) paralel bersama GPU di dua Worker persisten — kualitas audio tetap sama.";
     }
   } else {
     spPipeEl.checked = false; spPipeEl.disabled = true;
