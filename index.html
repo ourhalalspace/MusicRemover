@@ -2457,6 +2457,7 @@ async function openFile(file) {
       return {
         name: file.name, file: file, samples: st.samples, pieces: piecesSt, resampled: !!st.resampled,
         note: st.note + " (" + clock(st.samples / SR) + ", " + piecesSt + " bagian).",
+        extractPlayableAudio: st.extractPlayableAudio || null,
         read: st.read,
         release: st.release || function () {}
       };
@@ -4372,7 +4373,8 @@ async function runGo(resume, _autoRetry) {
   if ($("pcsel").value === "0") {
     var wholeWavBytes = source.samples * 4;
     var warningLimit = (IS_MOBILE ? 64 : 256) * 1048576;
-    var noSplitText = "Mode Tanpa pecah akan menyimpan satu WAV utuh (perkiraan " + mb(wholeWavBytes) + "). Inferensi model tetap dilakukan dalam jendela internal " + subText(model) + ". Bila OPFS tersedia, hasil ditulis bertahap per jendela; bila tidak, buffer hasil utuh memerlukan RAM tambahan.";
+    var tempKindLabel = sourceAllowsWavExport() ? "satu WAV utuh" : "satu file hasil sementara utuh";
+    var noSplitText = "Mode Tanpa pecah akan menyimpan " + tempKindLabel + " (perkiraan " + mb(wholeWavBytes) + " di penyimpanan lokal). Inferensi model tetap dilakukan dalam jendela internal " + subText(model) + ". Bila OPFS tersedia, hasil ditulis bertahap per jendela; bila tidak, buffer hasil utuh memerlukan RAM tambahan.";
     if (!batchBusy && wholeWavBytes > warningLimit && !confirm(noSplitText + " Risiko kehabisan memori lebih tinggi pada perangkat ini. Tetap lanjut dengan pilihan Tanpa pecah?")) {
       $("processTime").textContent = "Pemrosesan belum dimulai; pilihan Tanpa pecah tetap tersimpan.";
       return;
@@ -6510,14 +6512,36 @@ async function abSwitch(to) {
     player.pause();
     if (to === "orig") {
       abMode = "orig";
-      player.src = ensureOrigUrl();
+      var origUrl = "";
+      var origReadySync = false;
+      if (abOrigFile === source.file && abOrigUrl) {
+        origUrl = abOrigUrl;
+        origReadySync = true;
+      } else if (source && typeof source.extractPlayableAudio === "function" && /\.(mkv|mka|webm)$/i.test(String(source.name || ""))) {
+        if ($("abNote")) $("abNote").textContent = "Menyiapkan audio asli dari berkas MKV/WebM…";
+        var extracted = await source.extractPlayableAudio(Exporter && Exporter.muxM4A);
+        if (token !== abSwitchToken) return;
+        if (extracted) {
+          if (abOrigUrl) URL.revokeObjectURL(abOrigUrl);
+          abOrigFile = source.file;
+          abOrigUrl = URL.createObjectURL(extracted);
+          origUrl = abOrigUrl;
+        } else {
+          origUrl = ensureOrigUrl();
+        }
+      } else {
+        origUrl = ensureOrigUrl();
+        origReadySync = true;
+      }
+      player.src = origUrl;
       abOrigErrHandler = function () {
         if (token !== abSwitchToken) return;
-        setErr(new Error("Browser tidak bisa memutar berkas asli ini langsung. Coba format MP3, M4A, WAV, atau FLAC."));
+        setErr(null);
+        showAbHint("Browser tidak dapat memutar langsung audio asli format ini; pemutaran Hasil Vokal dan Ekspor tetap normal.");
       };
       player.addEventListener("error", abOrigErrHandler, { once: true });
       player.load();
-      var startedOrig = wasPlaying ? startPlaySync(token) : false;
+      var startedOrig = (wasPlaying && origReadySync) ? startPlaySync(token) : false;
       seekWhenReady(abs, wasPlaying, token, startedOrig);
     } else {
       var loc = VPC.locatePiece(pieces, abs), rec = pieces[loc.index];

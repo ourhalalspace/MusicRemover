@@ -831,6 +831,47 @@
       samples: totalOutSamples,
       resampled: trackSr !== SR_OUT,
       note: ((/\.webm$/i.test(file.name || "") ? "WebM" : "MKV") + " (" + chosenTrack.codecId + ", " + trackSr + " Hz, " + pktCount + " paket audio, streaming lokal)."),
+      extractPlayableAudio: async function (muxM4A) {
+        if (cat !== "aac" && cat !== "mp3") return null;
+        if (cat === "aac" && typeof muxM4A !== "function") return null;
+        var frames = [];
+        var totalBytes = 0;
+        var MAX_EXTRACT_BYTES = 128 * 1024 * 1024;
+        for (var i = 0; i < pktCount; i++) {
+          totalBytes += pktSizes[i];
+          if (totalBytes > MAX_EXTRACT_BYTES) return null;
+        }
+        /* Coalesce nearby slices to keep File.slice() overhead tiny even on 33,000+ packets */
+        var idx = 0;
+        var WIN = 1024 * 1024;
+        while (idx < pktCount) {
+          var startOff = pktOffsets[idx];
+          var endOff = startOff + pktSizes[idx];
+          var j = idx + 1;
+          while (j < pktCount) {
+            var nextEnd = pktOffsets[j] + pktSizes[j];
+            if (pktOffsets[j] < startOff || nextEnd - startOff > WIN) break;
+            endOff = Math.max(endOff, nextEnd);
+            j++;
+          }
+          var block = await readSlice(file, startOff, endOff);
+          for (var k = idx; k < j; k++) {
+            var rel = pktOffsets[k] - startOff;
+            frames.push(block.slice(rel, rel + pktSizes[k]));
+          }
+          idx = j;
+        }
+        if (!frames.length) return null;
+        if (cat === "mp3") return new Blob(frames, { type: "audio/mpeg" });
+        var asc;
+        if (chosenTrack.codecPrivate && chosenTrack.codecPrivate.length >= 2) {
+          asc = chosenTrack.codecPrivate;
+        } else {
+          var v = ((aacParams.profile & 31) << 11) | ((aacParams.srIdx & 15) << 7) | ((aacParams.ch & 15) << 3);
+          asc = new Uint8Array([(v >> 8) & 255, v & 255]);
+        }
+        return muxM4A(frames, asc, trackSr, { priming: 0 });
+      },
       read: async function (from, len) {
         var outL = new Float32Array(len), outR = new Float32Array(len);
         var t0 = from / SR_OUT;
