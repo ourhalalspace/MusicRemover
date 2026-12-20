@@ -2,7 +2,7 @@
 
 @layer components {
 /* ==========================================================================
-   Music Remover v1.1.0 — Editorial Cream / Beige Multimedia Studio Design System
+   Music Remover v1.0.0 — Editorial Cream / Beige Multimedia Studio Design System
    ========================================================================== */
 
 :root {
@@ -703,37 +703,6 @@ main.studio-canvas {
 .lib-items[data-view="grid"] {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 }
-.lib-items[data-view="list"] {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.lib-items[data-view="list"] .lib-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
-  padding: 10px 14px;
-  border-radius: 12px;
-}
-.lib-items[data-view="list"] .lib-card-top {
-  flex: 1 1 200px;
-  min-width: 0;
-  justify-content: flex-start;
-  gap: 10px;
-}
-.lib-items[data-view="list"] .lib-card-title {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-.lib-items[data-view="list"] .lib-card-meta {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-.lib-items[data-view="list"] .lib-card-actions {
-  margin-top: 0;
-  flex-shrink: 0;
-}
 .lib-card {
   display: grid;
   gap: 8px;
@@ -1265,6 +1234,7 @@ footer.studio-footer #ver { font-weight: 700; color: var(--ink); margin-bottom: 
   }
   .studio-view-title { display: none; }
   .topbar-icon-btn span { display: none; }
+  .topbar-icon-btn.topbar-lang-btn span.lang-code { display: inline; font-size: .76rem; font-weight: 760; letter-spacing: .04em; }
   .topbar-icon-btn { min-width: 40px; min-height: 40px; padding: 6px; }
   main.studio-canvas {
     padding: 12px 12px calc(var(--mobile-tab-h) + var(--ab-h, 0px) + max(20px, env(safe-area-inset-bottom)));
@@ -1295,12 +1265,7 @@ footer.studio-footer #ver { font-weight: 700; color: var(--ink); margin-bottom: 
   .card, .studio-panel { padding: 14px; border-radius: 14px; }
   .grid2, .export-grid, .model-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .file-drop-box .filebtn { width: 100%; min-width: 0; }
-  .lib-items[data-view="grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .lib-items[data-view="grid"] .lib-card { padding: 10px; gap: 6px; }
-  .lib-items[data-view="grid"] .lib-card-title { font-size: .82rem; }
-  .lib-items[data-view="grid"] .lib-card-meta { font-size: .72rem; }
-  .lib-items[data-view="grid"] .lib-card-actions button { min-height: 32px; padding: 4px 8px; font-size: .72rem; }
-  .lib-items[data-view="list"] .lib-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 12px; }
+  .lib-items[data-view="grid"] { grid-template-columns: minmax(0, 1fr); }
   dialog.guide { width: min(96vw, 600px); max-width: 96vw; }
 }
 
@@ -1444,21 +1409,3 @@ select, select option {
 }
 
 }
-
-/* Phase D — Strict CSP utility & layout classes (zero inline style attributes) */
-.mt-4 { margin-top: 4px; }
-.mt-6 { margin-top: 6px; }
-.mt-8 { margin-top: 8px; }
-.mt-10 { margin-top: 10px; }
-.mt-12 { margin-top: 12px; }
-.mb-0 { margin-bottom: 0; }
-.m-0 { margin: 0; }
-.break-all { word-break: break-all; }
-.topbar-logo { width: 30px; height: 30px; border-radius: 8px; }
-.topbar-logo-svg { width: 16px; height: 16px; }
-.wf-title-sm { font-size: .84rem; overflow-wrap: anywhere; }
-.btn-stop-tall { min-height: 48px; }
-.quick-thread-box { display: grid; gap: 5px; }
-.quick-thread-label { font-size: .82rem; font-weight: 660; color: var(--ink); }
-.lib-heading-sm { font-size: 1.1rem; margin-top: 2px; }
-.cache-list-reset { list-style: none; padding: 0; margin: 8px 0 0 0; }
