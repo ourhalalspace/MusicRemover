@@ -7,8 +7,8 @@
 <meta name="color-scheme" content="light">
 <script src="theme.js?v=101"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=101">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=101">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -204,7 +204,7 @@ var ASSET_V = "101";
 
       <div id="inAppBanner" class="pwa-update-bar" role="status" aria-live="polite" hidden>
         <div class="pwa-update-copy">
-          <strong>Untuk performa terbaik, buka MusicRemover langsung melalui Safari.</strong>
+          <strong>Untuk performa terbaik, buka Music Remover langsung di browser utama (Chrome, Safari, atau Edge).</strong>
           <span id="inAppBannerNote" class="sub">Browser di dalam aplikasi dapat membatasi Service Worker, isolasi multi-thread (SharedArrayBuffer), atau akselerasi WebGPU. Pemrosesan audio tetap berjalan dengan mode WASM tunggal.</span>
         </div>
         <div class="pwa-update-actions">
@@ -682,9 +682,9 @@ var ASSET_V = "101";
 <li><strong>Vocal Studio:</strong> Pilih file audio/video lokal atau antrean batch langsung dari perangkat; pantau waveform audio; pilih model AI &amp; 1–3 threads di Inspector; lalu ekspor audio atau video 100% client-side.</li>
 <li><strong>Media Library:</strong> Kelola hasil sesi, riwayat pemrosesan, antrean batch, serta penyimpanan &amp; buffer sementara dalam tampilan Grid atau Daftar.</li>
 </ol>
-<h3>Tips iPhone &amp; Android</h3>
+<h3>Tips Perangkat Mobile (HP &amp; Tablet)</h3>
 <ul>
-<li>Biarkan layar menyala dan tab tetap terbuka selama proses; Safari dapat menangguhkan tab di background.</li>
+<li>Biarkan layar menyala dan tab tetap terbuka selama proses; browser mobile dapat menangguhkan tab di latar belakang.</li>
 <li>Gunakan 1 atau 2 thread CPU serta segmen 2 menit untuk menjaga stabilitas RAM di ponsel.</li>
 <li>Bila proses terhenti, gunakan <strong>Lanjutkan dari bagian terakhir</strong>.</li>
 </ul>
@@ -771,14 +771,14 @@ var ASSET_V = "101";
         <p id="webgpuNote" class="sub" role="status" aria-live="polite">Memeriksa dukungan WebGPU…</p>
       </div>
       <div class="gpu-row" id="kimMobileRow">
-        <label for="kimMobileMode">Mode Kim Vocal 2 (khusus mobile/iPhone)
+        <label for="kimMobileMode">Mode Kim Vocal 2 (khusus perangkat mobile)
           <select id="kimMobileMode">
             <option value="wasm-ext-4" selected>WASM Cepat — 4 thread, extended (aman, disarankan)</option>
             <option value="wasm-ext-2">WASM Hemat — 2 thread, extended (paling hemat RAM)</option>
-            <option value="webgpu-force">Paksa WebGPU (Eksperimental — risiko muat ulang tab di iPhone)</option>
+            <option value="webgpu-force">Paksa WebGPU (Eksperimental — risiko muat ulang tab di HP)</option>
           </select>
         </label>
-        <p id="kimMobileNote" class="sub">Khusus Kim Vocal 2 di mobile/iPhone. Kualitas FP32 identik.</p>
+        <p id="kimMobileNote" class="sub">Khusus Kim Vocal 2 di HP/tablet. Kualitas FP32 identik.</p>
       </div>
     </section>
 
@@ -800,7 +800,7 @@ var ASSET_V = "101";
         <label for="uvrDepth" style="margin-top:6px">Buffer paralel UVR (kedalaman pipeline)
           <select id="uvrDepth"><option value="3">3 chunk (cepat)</option><option value="2" selected>2 chunk (hemat memori, bawaan)</option></select>
         </label>
-        <p id="uvrDepthNote" class="sub">Pilih 2 chunk (hemat memori) bila tab Safari muat ulang sendiri.</p>
+        <p id="uvrDepthNote" class="sub">Pilih 2 chunk (hemat memori) bila tab browser memuat ulang sendiri.</p>
       </div>
       <p id="pipeNoneNote" class="sub" hidden>Pipeline paralel DSP–GPU dinonaktifkan untuk Kim Vocal 2 di mobile agar alokasi memori tetap terkendali.</p>
     </section>
@@ -1394,7 +1394,7 @@ function paintDetail() {
 function gpuFlag() { return gpuEl && gpuEl.checked ? "1" : "0"; }
 /* Di perangkat mobile/iPhone (RAM unified ketat), Kim Vocal 2 (66,7 MB / 31,9 MB, 3072x256) memakai menu mode tersendiri:
    - wasm-ext-4 / wasm-ext-2: WASM hemat memori (extended, 4 atau 2 thread) — aman bebas refresh (bawaan)
-   - webgpu-force: paksa WebGPU eksperimental (tanpa pipeline DSP-GPU, risiko muat ulang tab di iPhone) */
+   - webgpu-force: paksa WebGPU eksperimental (tanpa pipeline DSP-GPU, risiko muat ulang tab di HP) */
 function isKimMobileModel(model) {
   return !!(IS_MOBILE && model && (model.id === "kim" || model.id === "kim16"));
 }
@@ -1450,8 +1450,8 @@ function paintGpu() {
   var kimExtra = "";
   if (isKimMobileModel(mNow)) {
     kimExtra = kimMobilePref() === "webgpu-force"
-      ? " Mode Kim Vocal 2 sedang di Paksa WebGPU (eksperimental — risiko muat ulang tab di iPhone)."
-      : (gpuEl.checked ? " Khusus Kim Vocal 2 di perangkat mobile/iPhone mengikuti menu Mode Kim Vocal 2 (WASM hemat memori)." : "");
+      ? " Mode Kim Vocal 2 sedang di Paksa WebGPU (eksperimental — risiko muat ulang tab di HP)."
+      : (gpuEl.checked ? " Khusus Kim Vocal 2 di perangkat mobile mengikuti menu Mode Kim Vocal 2 (WASM hemat memori)." : "");
   }
   note.textContent = (gpuEl.checked
     ? "WebGPU nyala. Model memakai GPU; operator yang belum didukung GPU otomatis memakai WASM, dan bila GPU gagal sesi kembali ke WASM."
@@ -1497,7 +1497,7 @@ function syncPipeUi() {
       uvrPipeEl.checked = uvrPipePref;
       if (uvrDepthEl) uvrDepthEl.disabled = locked || !uvrPipePref;
       if (uvrN2) uvrN2.textContent = IS_MOBILE
-        ? "Opsional untuk UVR 9482 / 9703 + WebGPU. Di iPhone/Safari disarankan mati (bawaan) agar GPU tidak macet di tengah lagu; selisih waktu <3%."
+        ? "Opsional untuk UVR 9482 / 9703 + WebGPU. Di perangkat mobile disarankan mati (bawaan) agar GPU tidak macet di tengah lagu; selisih waktu <3%."
         : "Aktif untuk model UVR + WebGPU. Menjalankan STFT & ISTFT chunk di dua Worker persisten paralel dengan GPU. Kualitas FP32 identik.";
     }
   } else {
@@ -1511,7 +1511,7 @@ async function detectWebGPU() {
   var r = { state: "no", reason: "", limits: null };
   try {
     if (!self.isSecureContext) r.reason = "halaman harus dibuka lewat https.";
-    else if (!navigator.gpu) r.reason = "browser ini belum mendukung WebGPU (di iPhone butuh iOS/Safari yang lebih baru).";
+    else if (!navigator.gpu) r.reason = "browser ini belum mendukung WebGPU (gunakan versi browser/OS yang lebih baru).";
     else {
       var adapter = await Promise.race([
         navigator.gpu.requestAdapter(),
@@ -1629,7 +1629,7 @@ function setupGpuSwitch() {
         var actBackend = (prepInfo && prepInfo.backend) || (effectiveGpuFlag(currentModel()) === "1" ? "webgpu" : "wasm");
         var bgMsg = window.VPMobile && typeof window.VPMobile.backgroundWarningText === "function"
           ? window.VPMobile.backgroundWarningText(actBackend, IS_MOBILE)
-          : "Tab berpindah ke latar belakang saat proses berjalan. Biarkan Safari di layar depan agar proses lebih andal; pecahan selesai tetap aman.";
+          : "Tab berpindah ke latar belakang saat proses berjalan. Biarkan browser di layar depan agar proses lebih andal; pecahan selesai tetap aman.";
         appendWarn(bgMsg);
         if ($("bgWarnNote") && $("bgWarnBanner")) {
           $("bgWarnNote").textContent = bgMsg;
@@ -1756,7 +1756,7 @@ async function runGpuBench() {
   if (!source) { out.textContent = "Pilih berkas audio dulu; uji memakai 15 detik dari tengah berkas."; return; }
   var model = currentModel(), threads = effectiveThreads(model);
   if (isMobileKimGpuGuard(model)) {
-    out.textContent = "Uji WebGPU dilewati untuk " + model.label + " di perangkat mobile/iPhone karena aktivasi model ini melebihi batas memori WebGPU Safari. Pilih Spleeter atau UVR 9482 / 9703 fp16 untuk uji WebGPU.";
+    out.textContent = "Uji WebGPU dilewati untuk " + model.label + " di perangkat mobile karena aktivasi model ini melebihi batas memori WebGPU perangkat mobile. Pilih Spleeter atau UVR 9482 / 9703 fp16 untuk uji WebGPU.";
     return;
   }
   var total = source.samples;
@@ -1932,9 +1932,9 @@ function paintHeavyHint() {
   if (m && (m.id === "kim" || m.id === "kim16")) {
     if (IS_MOBILE) {
       if (kimMobilePref() === "webgpu-force") {
-        tips.push("Peringatan " + m.label + ": Paksa WebGPU (Eksperimental) aktif di perangkat mobile/iPhone. Aktivasi model ini sangat besar dan berisiko membuat Safari memuat ulang tab; kembali ke WASM Cepat di Performa & Diagnostik bila tab tertutup.");
+        tips.push("Peringatan " + m.label + ": Paksa WebGPU (Eksperimental) aktif di perangkat mobile. Aktivasi model ini sangat besar dan berisiko membuat browser memuat ulang tab; kembali ke WASM Cepat di Performa & Diagnostik bila tab tertutup.");
       } else {
-        tips.push("Info " + m.label + ": di HP/iPhone otomatis berjalan lewat WASM (" + effectiveThreads(m) + " thread, extended) agar Safari stabil. Cocok untuk klip pendek atau PC/laptop; untuk lagu penuh di HP disarankan Spleeter atau UVR 9482 / 9703 fp16 (~36–43 dtk).");
+        tips.push("Info " + m.label + ": di HP/tablet otomatis berjalan lewat WASM (" + effectiveThreads(m) + " thread, extended) agar browser tetap stabil. Cocok untuk klip pendek atau PC/laptop; untuk lagu penuh di HP disarankan Spleeter atau UVR 9482 / 9703 fp16.");
       }
     } else {
       var d3 = !!(uvrPipePref && uvrDepthEl && uvrDepthEl.value === "3");
@@ -1943,7 +1943,7 @@ function paintHeavyHint() {
       }
     }
   } else if (IS_MOBILE && pieceVal === "0" && (durSec === 0 || durSec >= 240)) {
-    tips.push("Tips stabilitas: 'Tanpa pecah' menahan seluruh hasil di memori sekaligus. Untuk audio panjang di iPhone, segmen 1–2 menit lebih aman.");
+    tips.push("Tips stabilitas: 'Tanpa pecah' menahan seluruh hasil di memori sekaligus. Untuk audio panjang di HP/tablet, segmen 1–2 menit lebih aman.");
   }
   if (tips.length) {
     el.textContent = tips.join(" ");
@@ -2959,7 +2959,7 @@ async function checkStorageHeadroom(estimatedBytes, label) {
     if (free < threshold || (used / est.quota) > 0.85) {
       appendWarn("Peringatan ruang penyimpanan (" + (label || "proses") + "): sisa kuota sekitar "
         + mb(free) + " (perkiraan kebutuhan ±" + mb(need)
-        + "). Jika proses gagal di iPhone, hapus data sementara/hasil lama atau perkecil panjang segmen.");
+        + "). Jika proses gagal di perangkat mobile, hapus data sementara/hasil lama atau perkecil panjang segmen.");
       return false;
     }
   } catch (e) {}
@@ -3066,7 +3066,7 @@ async function playRec(rec) {
     if (myToken !== playRecToken) return;
     if (isPlayGestureErr(e)) {
       setErr(null);
-      setStatus("Audio vokal siap di pemutar. Ketuk tombol Play pada pemutar jika Safari menahan putar otomatis.");
+      setStatus("Audio vokal siap di pemutar. Ketuk tombol Play pada pemutar jika browser menahan putar otomatis.");
     } else {
       setErr(e);
     }
@@ -3871,9 +3871,9 @@ async function prepareModel(opt) {
       setWarn("Thread " + ask + " dipilih meski perangkat melaporkan hanya " + (navigator.hardwareConcurrency || 1) + " logical processor. Kecepatan bisa tidak meningkat; kualitas model tetap sama.");
     }
     if (kimGpuGuard) {
-      appendWarn("Di perangkat mobile/iPhone, Kim Vocal 2 otomatis dijalankan lewat WASM (CPU) meski saklar WebGPU menyala, untuk mencegah Safari muat ulang tab karena batas memori GPU. Kualitas FP32 identik; Spleeter & UVR 9482 / 9703 tetap memakai WebGPU.");
+      appendWarn("Di perangkat mobile, Kim Vocal 2 otomatis dijalankan lewat WASM (CPU) meski saklar WebGPU menyala, untuk mencegah browser memuat ulang tab karena batas memori GPU. Kualitas FP32 identik; Spleeter & UVR 9482 / 9703 tetap memakai WebGPU.");
     } else if (isKimMobileModel(model) && kimMobilePref() === "webgpu-force") {
-      appendWarn("Mode eksperimental Paksa WebGPU aktif untuk Kim Vocal 2 di perangkat mobile/iPhone. Bila tab Safari memuat ulang sendiri, kembalikan ke WASM Cepat di Performa & Diagnostik.");
+      appendWarn("Mode eksperimental Paksa WebGPU aktif untuk Kim Vocal 2 di perangkat mobile. Bila tab browser memuat ulang sendiri, kembalikan ke WASM Cepat di Performa & Diagnostik.");
     }
     if (useGpu === "1" && prepInfo.backend !== "webgpu") {
       appendWarn("WebGPU diminta tetapi tidak dipakai penuh (" + backendLabel(prepInfo) + ")." + (prepInfo.gpuNote ? " " + prepInfo.gpuNote : "") + " Kualitas model tidak berubah.");
@@ -4261,7 +4261,7 @@ async function runUvrPiecePipelined(o) {
             chunkTimer = setTimeout(function () {
               chunkTimer = null;
               killWorker();
-              var tErr = new Error("WebGPU UVR tidak merespons >25 detik pada chunk " + (s + 1) + "/" + runCount + " (macet sementara di Safari Metal). Sesi GPU telah direset; matikan 'Mode cepat paralel DSP–GPU — UVR 9482 / 9703' di Performa & Diagnostik lalu tekan Mulai Pisahkan Vokal.");
+              var tErr = new Error("WebGPU UVR tidak merespons >25 detik pada chunk " + (s + 1) + "/" + runCount + " (GPU tidak merespons sementara). Sesi GPU telah direset; matikan 'Mode cepat paralel DSP–GPU — UVR 9482 / 9703' di Performa & Diagnostik lalu tekan Mulai Pisahkan Vokal.");
               tErr.gpuTimeout = true;
               reject(tErr);
             }, 25000);
@@ -4438,7 +4438,7 @@ async function runGo(resume, _autoRetry) {
             try { await abortSink(sink); } catch (eAb) {}
             uvrPipeOn = false;
             disposeDspPool("gpu-timeout-fallback");
-            appendWarn("WebGPU sempat macet di Safari; otomatis dilanjutkan dari bagian " + (p + 1) + " dengan jalur stabil tanpa mengulang dari awal.");
+            appendWarn("WebGPU sempat macet; otomatis dilanjutkan dari bagian " + (p + 1) + " dengan jalur stabil tanpa mengulang dari awal.");
             setStatus("Memulihkan sesi model untuk bagian " + (p + 1) + "…");
             await prepareModel({ allowWhileBusy: true, keepBusy: true });
             if (stopFlag || batchStop) { finished = false; pipeRes = "stop"; }
@@ -4620,7 +4620,7 @@ $("merge").onclick = async function () {
   var bytes = 0;
   for (var i = 0; i < pieces.length; i++) bytes += Math.max(0, pieces[i].bytes - 44);
   var msg = "Menggabungkan " + pieces.length + " pecahan, sekitar " + mb(bytes + 44)
-    + ". Tidak ada inferensi ulang. Di iPhone, menahan gabungan sebesar ini bisa gagal. Lanjut?";
+    + ". Tidak ada inferensi ulang. Di HP/tablet, menahan gabungan sebesar ini berisiko gagal karena batas RAM. Lanjut?";
   if (!confirm(msg)) return;
   await checkStorageHeadroom(bytes + 44, "Gabung WAV");
   setBusy(true); setErr(null);
@@ -4815,7 +4815,7 @@ function updateExportUi() {
     info = n + " file vokal, tiap file sekitar " + mb(per * bps) + ", total sekitar " + mb(total * bps) + ".";
     if (xs.trimStartSamples || xs.trimEndSamples) info += " Trim aktif; durasi ekspor " + clock(total) + ".";
     if (xs.fadeInSamples || xs.fadeOutSamples) info += " Fade aktif.";
-    if (f === "wav" && per * bps > 150 * 1048576) info += " Peringatan: WAV sebesar ini berisiko menutup tab di iPhone. Pilih MP3/AAC atau pecah lebih pendek.";
+    if (f === "wav" && per * bps > 150 * 1048576) info += " Peringatan: WAV sebesar ini berisiko menutup tab di HP/tablet. Pilih MP3/AAC atau pecah lebih pendek.";
     else if (f === "wav" && (sr !== 44100 || xs.vocalGain !== 1 || xs.trimStartSamples || xs.trimEndSamples || xs.fadeInSamples || xs.fadeOutSamples)) info += " WAV dengan perubahan sample rate, volume, trim, atau fade dirakit di memori.";
   }
   $("xinfo").textContent = info;
@@ -4897,7 +4897,7 @@ function syncExportFormatOptions(preferredFmt) {
   if (aacOk) {
     var oAac = document.createElement("option");
     oAac.value = "aac";
-    oAac.textContent = "AAC / M4A (kompresi lossy · aman di iPhone)";
+    oAac.textContent = "AAC / M4A (kompresi lossy · kompatibel luas)";
     fx.appendChild(oAac);
   }
   if (prev && Array.prototype.some.call(fx.options, function (o) { return o.value === prev; })) {
@@ -6412,7 +6412,7 @@ function seekWhenReady(t, play, token, alreadyStartedPlay) {
       var pr = player.play();
       if (pr && pr.catch) pr.catch(function (e) {
         if (token !== abSwitchToken) return;
-        if (isPlayGestureErr(e)) showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis.");
+        if (isPlayGestureErr(e)) showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika browser menahan putar otomatis.");
       });
     }
   };
@@ -6483,13 +6483,13 @@ function startPlaySync(token) {
     if (pr && pr.catch) {
       pr.catch(function (e) {
         if (token !== abSwitchToken) return;
-        if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis."); }
+        if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika browser menahan putar otomatis."); }
         else setErr(e);
       });
     }
     return true;
   } catch (e) {
-    if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis."); }
+    if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika browser menahan putar otomatis."); }
     else setErr(e);
     return false;
   }
@@ -6574,7 +6574,7 @@ async function abSwitch(to) {
     setErr(null);
   } catch (e) {
     if (token !== abSwitchToken) return;
-    if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika Safari menahan putar otomatis."); }
+    if (isPlayGestureErr(e)) { setErr(null); showAbHint("Audio siap di pemutar. Ketuk tombol Play pada pemutar di atas jika browser menahan putar otomatis."); }
     else setErr(e);
   }
   paintAb();

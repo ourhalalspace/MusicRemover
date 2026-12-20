@@ -1,4 +1,4 @@
-/* Music Remover v1.1.0 — Fase D: ketahanan mobile.
+/* Music Remover v1.0.0 — Fase D: ketahanan mobile.
    Modul ini hanya berisi logika pembungkus (Wake Lock, estimasi waktu, notifikasi selesai,
    Media Session, status storage). Tidak menyentuh DSP, worker, exporter, atau jalur proses.
    Semua API browser diterima lewat parameter agar bisa diuji dengan mock. */
@@ -84,7 +84,7 @@
         if (active && !sentinel) { failed = false; await acquire(); }
       },
       note: function () {
-        if (state === "unsupported") return "Layar bisa mati sendiri saat proses panjang: browser ini belum mendukung penahan layar (iOS 16.4 ke atas). Jangan kunci layar dan biarkan tab terbuka.";
+        if (state === "unsupported") return "Layar bisa mati sendiri saat proses panjang: browser ini belum mendukung penahan layar (Screen Wake Lock). Jangan kunci layar dan biarkan tab terbuka.";
         if (state === "held") return "Layar ditahan tetap menyala selama proses berjalan.";
         if (state === "released") return "Penahan layar dilepas oleh sistem (mis. tab tersembunyi atau baterai rendah). Akan dipasang lagi saat halaman aktif kembali.";
         if (state === "denied") return "Penahan layar ditolak browser. Proses tetap berjalan; jangan kunci layar sampai selesai.";
@@ -247,7 +247,7 @@
 
   function backgroundWarningText(backend, isMobile) {
     if (backend === "webgpu") {
-      return "Tab berpindah ke latar belakang saat WebGPU aktif. iOS Safari/browser mobile dapat menangguhkan JavaScript, Worker, dan sesi WebGPU di background. Biarkan Safari tetap di layar depan agar proses lebih andal; pecahan yang sudah selesai tetap tersimpan.";
+      return "Tab berpindah ke latar belakang saat WebGPU aktif. Browser mobile dapat menangguhkan JavaScript, Worker, dan sesi WebGPU di latar belakang. Biarkan browser tetap di layar depan agar proses lebih andal; pecahan yang sudah selesai tetap tersimpan.";
     }
     if (isMobile) {
       return "Tab berpindah ke latar belakang saat pemrosesan berjalan. Browser mobile dapat menjeda proses di background; biarkan tab di layar depan agar selesai tanpa terputus. Pecahan yang sudah jadi tetap tersimpan.";
