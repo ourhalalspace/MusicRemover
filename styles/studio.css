@@ -1124,7 +1124,7 @@ dialog.guide::backdrop { background: rgba(28, 24, 19, .54); backdrop-filter: blu
   margin: 0; font-size: .74rem; font-weight: 760; letter-spacing: .05em; text-transform: uppercase; color: var(--accent);
 }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; }
-.set-row label { display: block; margin: 0; font-weight: 620; }
+.set-row label { display: block; margin: 0; font-weight: 620; flex-shrink: 0; white-space: nowrap; }
 .set-row select { flex: 0 1 240px; min-width: 0; }
 .set-sub-divider { height: 1px; background: var(--line); margin: 2px 0; }
 .set-shortcut-box {
