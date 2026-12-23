@@ -1146,6 +1146,17 @@ dialog.guide::backdrop { background: rgba(28, 24, 19, .54); backdrop-filter: blu
 .pre-trim-grid label { display: grid; gap: 4px; font-size: .78rem; font-weight: 600; margin: 0; }
 .pre-trim-grid input { width: 100%; min-width: 0; min-height: 40px; }
 .pre-trim-reset { min-height: 40px; padding: 0 12px; }
+.pre-trim-mark-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.pre-trim-mark-btn { min-height: 36px; font-size: .76rem; padding: 6px 8px; }
+.waveform-deck-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.wave-play-btn {
+  min-height: 34px; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid rgba(14, 116, 255, .28); background: rgba(14, 116, 255, .12);
+  color: var(--accent); font-size: .78rem; font-weight: 700; cursor: pointer;
+  white-space: nowrap; transition: background .16s ease, color .16s ease;
+}
+.wave-play-btn.is-playing { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wave-play-btn:disabled { opacity: .45; cursor: not-allowed; }
 .set-sub-divider { height: 1px; background: var(--line); margin: 2px 0; }
 .set-shortcut-box {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;

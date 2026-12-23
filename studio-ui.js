@@ -342,14 +342,69 @@
     var waveEmpty = $("vpWaveformEmpty");
     var waveTime = $("vpWaveformTime");
     var waveTitle = $("vpWaveformTitle");
+    var wavePlayBtn = $("vpWavePlayBtn");
+    var preTrimStartEl = $("preTrimStart");
+    var preTrimEndEl = $("preTrimEnd");
+    var preTrimResetEl = $("preTrimReset");
+    var preTrimSetStartEl = $("preTrimSetStart");
+    var preTrimSetEndEl = $("preTrimSetEnd");
     var playerEl = $("player");
     var wavePeaks = null;
     var waveDurationSec = 0;
     var waveDecodeToken = 0;
     var lastWaveFile = null;
     var lastWaveUsedPcm = false;
+    var wavePreviewAudio = typeof Audio === "function" ? new Audio() : null;
+    var wavePreviewUrl = "";
+    var wavePlayheadSec = 0;
+    var waveRafId = 0;
+    if (wavePreviewAudio) wavePreviewAudio.preload = "metadata";
+
+    function stopWavePreview(resetPos) {
+      if (waveRafId && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(waveRafId);
+        waveRafId = 0;
+      }
+      if (wavePreviewAudio) {
+        try { wavePreviewAudio.pause(); } catch (e) {}
+        if (resetPos) {
+          try { wavePreviewAudio.currentTime = 0; } catch (e2) {}
+          wavePlayheadSec = 0;
+        }
+      }
+      syncWavePlayBtn();
+    }
+
+    function syncWavePlayBtn() {
+      if (!wavePlayBtn) return;
+      var hasAudio = !!(wavePreviewUrl || (playerEl && playerEl.src));
+      wavePlayBtn.disabled = !hasAudio;
+      var isPlaying = !!(wavePreviewAudio && !wavePreviewAudio.paused && !wavePreviewAudio.ended);
+      wavePlayBtn.textContent = isPlaying ? "⏸ Jeda" : "▶ Putar";
+      wavePlayBtn.classList.toggle("is-playing", isPlaying);
+    }
+
+    function getTrimRangeSec(dur) {
+      var d = Number(dur) || waveDurationSec || 0;
+      if (!(d > 0)) return { start: 0, end: 0, active: false };
+      var sRaw = preTrimStartEl && preTrimStartEl.value !== "" ? Math.max(0, Number(preTrimStartEl.value) || 0) : 0;
+      var eRaw = preTrimEndEl && preTrimEndEl.value !== "" ? Math.max(0, Number(preTrimEndEl.value) || 0) : 0;
+      var start = Math.min(d, sRaw);
+      var end = eRaw > start ? Math.min(d, eRaw) : d;
+      if (end <= start) { start = 0; end = d; }
+      return { start: start, end: end, active: start > 0 || end < d - 0.05 };
+    }
 
     function getTimelineInfo() {
+      if (wavePreviewAudio && wavePreviewUrl) {
+        var pd = (Number.isFinite(wavePreviewAudio.duration) && wavePreviewAudio.duration > 0)
+          ? wavePreviewAudio.duration
+          : waveDurationSec;
+        var pc = Number.isFinite(wavePreviewAudio.currentTime) ? wavePreviewAudio.currentTime : wavePlayheadSec;
+        if (!wavePreviewAudio.paused || !playerEl || playerEl.paused) {
+          return { currentAbs: pc || wavePlayheadSec || 0, totalSec: pd || 0, abMode: "original", hasMultiChunk: false };
+        }
+      }
       var host = root.VPStudioHost;
       if (host && typeof host.getTimelineState === "function") {
         var st = host.getTimelineState();
@@ -358,7 +413,7 @@
       var dur = (playerEl && Number.isFinite(playerEl.duration) && playerEl.duration > 0)
         ? playerEl.duration
         : waveDurationSec;
-      var cur = (playerEl && Number.isFinite(playerEl.currentTime)) ? playerEl.currentTime : 0;
+      var cur = (playerEl && Number.isFinite(playerEl.currentTime)) ? playerEl.currentTime : wavePlayheadSec;
       return { currentAbs: cur, totalSec: dur || 0, abMode: "vocal", hasMultiChunk: false };
     }
 
@@ -380,8 +435,10 @@
 
       var cs = root.getComputedStyle(doc.documentElement);
       var monitorBg = (cs.getPropertyValue("--monitor-bg") || "").trim();
-      var accent = monitorBg ? "#38a3ff" : (cs.getPropertyValue("--accent") || "#6e5132").trim();
+      var accent = monitorBg ? "#38a3ff" : (cs.getPropertyValue("--accent") || "#0e74ff").trim();
+      var accentBright = monitorBg ? "#7fd0ff" : accent;
       var mutedLine = monitorBg ? "rgba(148, 163, 184, 0.44)" : (cs.getPropertyValue("--line-strong") || "#cdbfa9").trim();
+      var dimmedLine = monitorBg ? "rgba(148, 163, 184, 0.22)" : "rgba(148, 163, 184, 0.30)";
       var midY = h / 2;
 
       if (!wavePeaks || !wavePeaks.length) {
@@ -395,22 +452,49 @@
         return;
       }
 
+      var info = getTimelineInfo();
+      var dur = info.totalSec || waveDurationSec || 0;
+      var trim = getTrimRangeSec(dur);
+      var innerW = w - 16;
+      var startX = trim.active && dur > 0 ? 8 + (trim.start / dur) * innerW : 8;
+      var endX = trim.active && dur > 0 ? 8 + (trim.end / dur) * innerW : 8 + innerW;
+
+      if (trim.active && endX > startX) {
+        ctx.fillStyle = "rgba(56, 163, 255, 0.14)";
+        ctx.fillRect(startX, 3, endX - startX, h - 6);
+      }
+
       var count = wavePeaks.length;
       var gap = 2;
-      var barW = Math.max(2, (w - 16 - gap * (count - 1)) / count);
+      var barW = Math.max(2, (innerW - gap * (count - 1)) / count);
       var ratio = Math.max(0, Math.min(1, Number(progressRatio) || 0));
-      var playX = 8 + ratio * (w - 16);
+      var playX = 8 + ratio * innerW;
 
       for (var i = 0; i < count; i++) {
         var x = 8 + i * (barW + gap);
+        var cx = x + barW * 0.5;
         var amp = Math.max(0.06, Math.min(1, wavePeaks[i]));
         var bh = amp * (h - 18);
-        ctx.fillStyle = x <= playX ? accent : mutedLine;
+        if (trim.active) {
+          var inRange = cx >= startX && cx <= endX;
+          if (inRange) ctx.fillStyle = x <= playX ? accentBright : accent;
+          else ctx.fillStyle = dimmedLine;
+        } else {
+          ctx.fillStyle = x <= playX ? accent : mutedLine;
+        }
         ctx.fillRect(x, midY - bh / 2, barW, bh);
       }
 
+      if (trim.active && endX > startX) {
+        ctx.fillStyle = "#5ec0ff";
+        ctx.fillRect(startX - 1, 3, 2, h - 6);
+        ctx.fillRect(endX - 1, 3, 2, h - 6);
+        ctx.fillRect(startX - 3, 3, 6, 4);
+        ctx.fillRect(endX - 3, 3, 6, 4);
+      }
+
       if (ratio > 0 && ratio < 1) {
-        ctx.fillStyle = accent;
+        ctx.fillStyle = trim.active ? "#ffffff" : accent;
         ctx.fillRect(playX - 1, 4, 2, h - 8);
       }
       ctx.restore();
@@ -420,21 +504,50 @@
       waveDecodeToken += 1;
       wavePeaks = null;
       waveDurationSec = 0;
+      wavePlayheadSec = 0;
       lastWaveFile = null;
       lastWaveUsedPcm = false;
+      stopWavePreview(true);
+      if (wavePreviewUrl) {
+        try { URL.revokeObjectURL(wavePreviewUrl); } catch (e) {}
+        wavePreviewUrl = "";
+      }
+      if (wavePreviewAudio) {
+        try { wavePreviewAudio.removeAttribute("src"); wavePreviewAudio.load(); } catch (e2) {}
+      }
       if (waveTitle) waveTitle.textContent = "Siap memantau audio";
       if (waveTime) waveTime.textContent = "00:00 / 00:00";
       if (waveEmpty) {
         waveEmpty.hidden = false;
         waveEmpty.textContent = "Pilih berkas audio/video untuk melihat bentuk gelombang dan klik untuk melompat posisi waktu.";
       }
+      syncWavePlayBtn();
       drawWaveform(0);
+    }
+
+    function loadWavePreviewBlob(fileOrBlob) {
+      if (!wavePreviewAudio || !fileOrBlob) return;
+      if (lastWaveFile === fileOrBlob && wavePreviewUrl) return;
+      stopWavePreview(true);
+      if (wavePreviewUrl) {
+        try { URL.revokeObjectURL(wavePreviewUrl); } catch (e) {}
+        wavePreviewUrl = "";
+      }
+      try {
+        wavePreviewUrl = URL.createObjectURL(fileOrBlob);
+        wavePreviewAudio.src = wavePreviewUrl;
+      } catch (e2) {
+        wavePreviewUrl = "";
+      }
+      syncWavePlayBtn();
     }
 
     async function setWaveformSource(fileOrBlob, opts) {
       opts = opts || {};
       if (!waveCanvas) return;
       if (!fileOrBlob && !opts.pcmLeft) { clearWaveform(); return; }
+
+      if (fileOrBlob) loadWavePreviewBlob(fileOrBlob);
 
       var label = opts.name || (fileOrBlob && fileOrBlob.name) || "Audio aktif";
       if (waveTitle) waveTitle.textContent = label;
@@ -445,7 +558,7 @@
 
       /* Fast path: reuse PCM already decoded by openFile() — zero duplicate decode & zero extra RAM. */
       if (opts.pcmLeft && opts.pcmLeft.length) {
-        if (lastWaveFile === fileOrBlob && lastWaveUsedPcm && wavePeaks) return;
+        if (lastWaveFile === fileOrBlob && lastWaveUsedPcm && wavePeaks) { syncWavePlayBtn(); drawWaveform(0); return; }
         var pcmToken = ++waveDecodeToken;
         lastWaveFile = fileOrBlob || null;
         lastWaveUsedPcm = true;
@@ -461,6 +574,7 @@
           wavePeaks = extractPeaksFromFloat32(opts.pcmLeft, 96, wavePeaks);
         }
         if (waveEmpty) waveEmpty.hidden = true;
+        syncWavePlayBtn();
         drawWaveform(0);
         return;
       }
@@ -478,6 +592,7 @@
           waveEmpty.hidden = false;
           waveEmpty.textContent = "Berkas besar (" + fmtBytes(fileOrBlob.size) + ") — pratinjau waveform dilewati untuk menjaga RAM perangkat. Pemrosesan & seek tetap aktif.";
         }
+        syncWavePlayBtn();
         drawWaveform(0);
         return;
       }
@@ -507,6 +622,7 @@
         if (token !== waveDecodeToken || !wavePeaks) return;
         if (waveEmpty) waveEmpty.hidden = true;
         if (waveTime && waveDurationSec > 0) waveTime.textContent = "00:00 / " + fmtSec(waveDurationSec);
+        syncWavePlayBtn();
         drawWaveform(0);
       } catch (e) {
         if (token === waveDecodeToken) {
@@ -515,6 +631,7 @@
             waveEmpty.hidden = false;
             waveEmpty.textContent = "Codec audio tidak dapat didekode untuk waveform di browser ini. Pemutaran & pemrosesan tetap berjalan normal.";
           }
+          syncWavePlayBtn();
           drawWaveform(0);
         }
       } finally {
@@ -526,17 +643,130 @@
       var info = getTimelineInfo();
       var dur = info.totalSec || waveDurationSec || 0;
       var cur = Math.max(0, info.currentAbs || 0);
+      wavePlayheadSec = cur;
       if (waveTime && dur > 0) waveTime.textContent = fmtSec(cur) + " / " + fmtSec(dur);
       drawWaveform(dur > 0 ? cur / dur : 0);
+    }
+
+    function tickWavePreview() {
+      if (!wavePreviewAudio || wavePreviewAudio.paused || wavePreviewAudio.ended) {
+        waveRafId = 0;
+        syncWavePlayBtn();
+        return;
+      }
+      var dur = (Number.isFinite(wavePreviewAudio.duration) && wavePreviewAudio.duration > 0)
+        ? wavePreviewAudio.duration
+        : waveDurationSec;
+      var trim = getTrimRangeSec(dur);
+      if (trim.active && wavePreviewAudio.currentTime >= trim.end) {
+        wavePreviewAudio.pause();
+        wavePreviewAudio.currentTime = trim.end;
+        wavePlayheadSec = trim.end;
+        syncPlayerWave();
+        syncWavePlayBtn();
+        waveRafId = 0;
+        return;
+      }
+      syncPlayerWave();
+      if (typeof requestAnimationFrame === "function") waveRafId = requestAnimationFrame(tickWavePreview);
+    }
+
+    if (wavePreviewAudio) {
+      wavePreviewAudio.addEventListener("loadedmetadata", function () {
+        if (Number.isFinite(wavePreviewAudio.duration) && wavePreviewAudio.duration > 0) {
+          waveDurationSec = wavePreviewAudio.duration;
+        }
+        syncWavePlayBtn();
+        syncPlayerWave();
+      });
+      wavePreviewAudio.addEventListener("timeupdate", function () {
+        var dur = (Number.isFinite(wavePreviewAudio.duration) && wavePreviewAudio.duration > 0)
+          ? wavePreviewAudio.duration
+          : waveDurationSec;
+        var trim = getTrimRangeSec(dur);
+        if (trim.active && !wavePreviewAudio.paused && wavePreviewAudio.currentTime >= trim.end) {
+          wavePreviewAudio.pause();
+          wavePreviewAudio.currentTime = trim.end;
+        }
+        syncPlayerWave();
+      });
+      wavePreviewAudio.addEventListener("play", function () {
+        if (playerEl && !playerEl.paused) { try { playerEl.pause(); } catch (e) {} }
+        syncWavePlayBtn();
+        if (typeof requestAnimationFrame === "function" && !waveRafId) waveRafId = requestAnimationFrame(tickWavePreview);
+      });
+      wavePreviewAudio.addEventListener("pause", function () {
+        stopWavePreview(false);
+        syncPlayerWave();
+      });
+      wavePreviewAudio.addEventListener("ended", function () {
+        stopWavePreview(false);
+        syncPlayerWave();
+      });
+    }
+
+    if (wavePlayBtn) {
+      wavePlayBtn.addEventListener("click", function () {
+        if (!wavePreviewAudio || !wavePreviewUrl) return;
+        if (!wavePreviewAudio.paused && !wavePreviewAudio.ended) {
+          wavePreviewAudio.pause();
+          return;
+        }
+        var dur = (Number.isFinite(wavePreviewAudio.duration) && wavePreviewAudio.duration > 0)
+          ? wavePreviewAudio.duration
+          : waveDurationSec;
+        var trim = getTrimRangeSec(dur);
+        if (trim.active) {
+          if (wavePreviewAudio.currentTime < trim.start || wavePreviewAudio.currentTime >= trim.end - 0.05) {
+            try { wavePreviewAudio.currentTime = trim.start; } catch (e) {}
+          }
+        } else if (wavePreviewAudio.ended) {
+          try { wavePreviewAudio.currentTime = 0; } catch (e2) {}
+        }
+        var pr = wavePreviewAudio.play();
+        if (pr && typeof pr.catch === "function") pr.catch(function () {});
+      });
     }
 
     if (playerEl) {
       playerEl.addEventListener("timeupdate", syncPlayerWave);
       playerEl.addEventListener("loadedmetadata", syncPlayerWave);
       playerEl.addEventListener("seeked", syncPlayerWave);
-      playerEl.addEventListener("play", syncPlayerWave);
+      playerEl.addEventListener("play", function () { stopWavePreview(false); syncPlayerWave(); });
       playerEl.addEventListener("pause", syncPlayerWave);
     }
+
+    function onTrimChanged() {
+      var info = getTimelineInfo();
+      var dur = info.totalSec || waveDurationSec || 0;
+      var cur = Math.max(0, info.currentAbs || wavePlayheadSec || 0);
+      drawWaveform(dur > 0 ? cur / dur : 0);
+    }
+    if (preTrimStartEl) preTrimStartEl.addEventListener("input", onTrimChanged);
+    if (preTrimEndEl) preTrimEndEl.addEventListener("input", onTrimChanged);
+    if (preTrimResetEl) preTrimResetEl.addEventListener("click", function () { setTimeout(onTrimChanged, 0); });
+
+    if (preTrimSetStartEl) {
+      preTrimSetStartEl.addEventListener("click", function () {
+        var info = getTimelineInfo();
+        var cur = Math.max(0, info.currentAbs || wavePlayheadSec || 0);
+        if (preTrimStartEl) {
+          preTrimStartEl.value = String(Math.round(cur * 10) / 10);
+          preTrimStartEl.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+    }
+    if (preTrimSetEndEl) {
+      preTrimSetEndEl.addEventListener("click", function () {
+        var info = getTimelineInfo();
+        var cur = Math.max(0, info.currentAbs || wavePlayheadSec || 0);
+        if (preTrimEndEl && cur > 0) {
+          preTrimEndEl.value = String(Math.round(cur * 10) / 10);
+          preTrimEndEl.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+    }
+
     if (waveCanvas) {
       waveCanvas.addEventListener("click", function (ev) {
         var info = getTimelineInfo();
@@ -546,6 +776,10 @@
         if (!(rect.width > 0)) return;
         var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
         var targetAbs = ratio * dur;
+        wavePlayheadSec = targetAbs;
+        if (wavePreviewAudio && wavePreviewUrl) {
+          try { wavePreviewAudio.currentTime = Math.min(dur, targetAbs); } catch (e) {}
+        }
         var host = root.VPStudioHost;
         if (host && typeof host.seekToAbsolute === "function") {
           host.seekToAbsolute(targetAbs);
@@ -556,6 +790,7 @@
         drawWaveform(ratio);
       });
       root.addEventListener("resize", syncPlayerWave);
+      syncWavePlayBtn();
       drawWaveform(0);
     }
 

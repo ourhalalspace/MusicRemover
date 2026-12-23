@@ -195,7 +195,11 @@ async function run() {
       ["⚡ Cepat · HP", "Fast · Mobile"],
       ["✨ Vokal Bersih", "Cleanest Vocals"],
       ["Potong rentang sebelum proses (hemat waktu & RAM)", "Trim range before processing"],
-      ["Rentang proses aktif: 00:15 – 00:45 (00:30).", "Active process range: 00:15 – 00:45"]
+      ["Rentang proses aktif: 00:15 – 00:45 (00:30).", "Active process range: 00:15 – 00:45"],
+      ["▶ Putar", "▶ Play"],
+      ["⏸ Jeda", "⏸ Pause"],
+      ["Set Mulai dari posisi ini", "Set Start from here"],
+      ["Set Akhir dari posisi ini", "Set End from here"]
     ];
     for (const [idStr, expectedSub] of samples) {
       const out = i18n.t(idStr, "en");
