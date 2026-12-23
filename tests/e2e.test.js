@@ -74,7 +74,7 @@ async function run() {
     const pageErrors = [];
     const cspViolations = [];
 
-    await page.route("**/*cloudflareinsights.com/**", (route) => route.fulfill({ status: 204, body: "" }));
+    await page.route("**/*cloudflareinsights.com/**", (route) => route.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
     page.on("console", (msg) => {
       if (msg.type() === "error") consoleErrors.push(msg.text());
     });

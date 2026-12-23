@@ -323,7 +323,7 @@
     "Entri ini tidak menyimpan pengaturan.": "This entry does not store settings.",
     "Tunggu proses selesai sebelum memakai pengaturan dari riwayat.": "Wait for processing to finish before applying settings from history.",
     "Pilihan dari riwayat tidak tersedia lagi di perangkat ini.": "Settings from this history entry are no longer available on this device.",
-    "Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), dan UVR 9703 fp16. ONNX Runtime Web 1.22.0 · WASM/WebGPU · 100% lokal di perangkat.": "Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), and UVR 9703 fp16 models. ONNX Runtime Web 1.22.0 · WASM/WebGPU · 100% local on device.",
+    "Model Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), dan UVR 9703 fp16. ONNX Runtime Web 1.31.1 · WASM/WebGPU · 100% lokal di perangkat.": "Spleeter (fp32/fp16), UVR 9482 (fp32/fp16), and UVR 9703 fp16 models. ONNX Runtime Web 1.31.1 · WASM/WebGPU · 100% local on device.",
 
     /* Model Registry Descriptions, Specs & Chips */
     "Spleeter (2-stem mask vokal)": "Spleeter (2-stem vocal mask)",
@@ -415,7 +415,7 @@
     "Terima kasih sudah membagikan Music Remover!": "Thanks for sharing Music Remover!",
     "Tautan disalin ke clipboard!": "Link copied to clipboard!",
     "Music Remover versi 1.0.1.": "Music Remover version 1.0.1.",
-    "ONNX Runtime Web 1.22.0 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.": "ONNX Runtime Web 1.22.0 is MIT-licensed. Each AI model follows its respective upstream license.",
+    "ONNX Runtime Web 1.31.1 berlisensi MIT. Lisensi tiap model mengikuti pemilik modelnya masing-masing.": "ONNX Runtime Web 1.31.1 is MIT-licensed. Each AI model follows its respective upstream license.",
 
     /* Settings Dialog (Theme, Wake Lock, Notifications, Storage, Reset) */
     "1. Tampilan": "1. Appearance & Language",

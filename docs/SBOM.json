@@ -15,7 +15,7 @@
     {
       "type": "library",
       "name": "onnxruntime-web",
-      "version": "1.22.0",
+      "version": "1.31.1",
       "licenses": [{ "license": { "id": "MIT" } }],
       "externalReferences": [{ "type": "vcs", "url": "https://github.com/microsoft/onnxruntime" }],
       "properties": [{ "name": "path", "value": "ort/*" }]

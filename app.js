@@ -300,13 +300,8 @@ function updatePreTrimNote() {
   };
   var r = getPreTrimRange();
   var totalSec = source.samples / SR;
-  var isNarrowMobile = (typeof window !== "undefined" && window.innerWidth <= 900) || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || "");
   if (!r.active) {
-    if (isNarrowMobile && totalSec > 900) {
-      note.textContent = "File cukup panjang (" + fmtTrimSec(totalSec) + "). Di HP, disarankan pakai Potong Rentang (Trim) agar lebih cepat & hemat RAM.";
-    } else {
-      note.textContent = "Memproses seluruh durasi berkas (" + fmtTrimSec(totalSec) + ").";
-    }
+    note.textContent = "Memproses seluruh durasi berkas (" + fmtTrimSec(totalSec) + ").";
   } else {
     note.textContent = "Rentang proses aktif: " + fmtTrimSec(r.start / SR) + " – " + fmtTrimSec(r.end / SR) + " (" + fmtTrimSec(r.total / SR) + ").";
   }
@@ -1299,34 +1294,10 @@ function killWorker() {
 }
 
 function openFallbackDb() {
-  if (fallbackDbPromise) return fallbackDbPromise;
-  fallbackDbPromise = new Promise(function (resolve, reject) {
-    if (!self.indexedDB) { fallbackDbPromise = null; reject(new Error("IndexedDB tidak tersedia.")); return; }
-    var req = indexedDB.open("musicremover-v1-fallback", 1);
-    req.onupgradeneeded = function () {
-      var db = req.result;
-      if (!db.objectStoreNames.contains("pieces")) db.createObjectStore("pieces");
-    };
-    req.onsuccess = function () { resolve(req.result); };
-    req.onerror = function () { fallbackDbPromise = null; reject(req.error || new Error("IndexedDB gagal dibuka.")); };
-  });
-  return fallbackDbPromise;
+  return window.MRStorage.openFallbackDb();
 }
 function fallbackDbRequest(mode, action, key, value) {
-  return openFallbackDb().then(function (db) {
-    return new Promise(function (resolve, reject) {
-      var tx = db.transaction("pieces", mode), store = tx.objectStore("pieces"), req;
-      if (action === "put") req = store.put(value, key);
-      else if (action === "get") req = store.get(key);
-      else if (action === "clear") req = store.clear();
-      var result;
-      req.onsuccess = function () { result = req.result; };
-      req.onerror = function () { reject(req.error || new Error("IndexedDB gagal.")); };
-      tx.oncomplete = function () { resolve(result); };
-      tx.onerror = function () { reject(tx.error || new Error("Transaksi IndexedDB gagal.")); };
-      tx.onabort = function () { reject(tx.error || new Error("Transaksi IndexedDB dibatalkan.")); };
-    });
-  });
+  return window.MRStorage.fallbackDbRequest(mode, action, key, value);
 }
 async function clearStore() {
   resumeInfo = null;
@@ -1334,10 +1305,7 @@ async function clearStore() {
   pieces = [];
   encodedCache = null;
   if (typeof abVocalRec !== "undefined") abVocalRec = null;
-  try {
-    var root = await navigator.storage.getDirectory();
-    await root.removeEntry("musicremover-v1", { recursive: true });
-  } catch (e) {}
+  await window.MRStorage.clearOpfsDir();
   try { await fallbackDbRequest("readwrite", "clear"); } catch (e) {}
   renderList();
 }
@@ -1904,7 +1872,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("Music Remover 1.0.1 · ONNX Runtime Web 1.22.0");
+  L.push("Music Remover 1.1.0 · ONNX Runtime Web 1.31.1");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -1946,7 +1914,7 @@ function paintDiag() {
         version: "1.0.1",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
-        ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
+        ort: "ONNX Runtime Web 1.31.1" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
         model: currentModel().label,
         backend: prepInfo ? backendLabel(prepInfo) : null,
         reqThreads: String(effectiveThreads(currentModel())),

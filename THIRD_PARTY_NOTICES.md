@@ -6,7 +6,7 @@ Music Remover bundles and loads third-party open-source software libraries, vari
 
 ## 1. Bundled Runtime & Encoding Libraries
 
-### 1.1 ONNX Runtime Web (`v1.22.0`)
+### 1.1 ONNX Runtime Web (`v1.31.1`)
 - **Bundled Files:**
   - `ort/ort.wasm.min.js`
   - `ort/ort.webgpu.min.js`
@@ -15,7 +15,7 @@ Music Remover bundles and loads third-party open-source software libraries, vari
   - `ort/ort-wasm-simd-threaded.jsep.mjs`
   - `ort/ort-wasm-simd-threaded.jsep.wasm`
 - **Copyright:** Copyright (c) Microsoft Corporation. All rights reserved.
-- **Upstream Repository:** `https://github.com/microsoft/onnxruntime` (`v1.22.0`)
+- **Upstream Repository:** `https://github.com/microsoft/onnxruntime` (`v1.31.1`)
 - **License:** MIT License (`SPDX-License-Identifier: MIT`) — see Section 4.1 below.
 
 ### 1.2 lamejs (`lib/lame.min.js`)

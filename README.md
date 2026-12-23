@@ -13,13 +13,13 @@ Aplikasi web statis **khusus pemisah vokal & musik (Music / Vocal Remover)** yan
     4. `Spleeter fp16` (37,5 MB — `csukuangfj/sherpa-onnx-spleeter-2stems-fp16`)
     5. `UVR 9482` FP32 (28,3 MB — `seanghay/uvr_models`)
   - Model baru berstatus **siap offline** setelah diunduh/diambil, lolos verifikasi SHA-256, dan tersimpan di cache browser (`mr-models-v1`).
-- **Engine Inferensi Lokal & Keamanan**: ONNX Runtime Web `1.22.0` (`WebGPU` + `WASM` multi-thread) dibundel di `ort/`, dengan in-place Wiener mask Spleeter, background DSP Worker (`dsp-pool.js` / `dsp-worker.js`), Content Security Policy (`index.html` + `coi-bootstrap.js`), dan auto-fallback WebGPU → WASM tanpa menurunkan presisi model.
+- **Engine Inferensi Lokal & Keamanan**: ONNX Runtime Web `1.31.1` (`WebGPU` + `WASM` multi-thread) dibundel di `ort/`, dengan in-place Wiener mask Spleeter, background DSP Worker (`dsp-pool.js` / `dsp-worker.js`), Content Security Policy (`index.html` + `coi-bootstrap.js`), dan auto-fallback WebGPU → WASM tanpa menurunkan presisi model.
 - **Ekspor Audio & Video Client-Side**:
   - `WAV`: PCM 16-bit stereo (44,1 kHz bawaan, atau resample ke 32 / 22,05 kHz).
   - `MP3`: Kompresi lossy client-side via `lib/lame.min.js` lokal (offline).
   - `AAC / M4A`: Kompresi lossy via WebCodecs `AudioEncoder` (bila didukung browser).
   - `MP4 / MOV`: Mengganti trek audio dengan vokal AAC tanpa encode ulang trek video asli, dilengkapi tombol **Normalisasi Volume Vokal** & **Simpan ke Galeri / Bagikan** (Web Share API di HP).
-- **Liquid Glass Spatial UI & PWA**: Tampilan terang/gelap modern, navigasi 2-tab (`Studio` & `Library`), Media Library lokal, dukungan link `?lang=id` / `?lang=en`, serta isolasi COOP/COEP (`coi-serviceworker.js` cache `mr-app-108`).
+- **Liquid Glass Spatial UI & PWA**: Tampilan terang/gelap modern, navigasi 2-tab (`Studio` & `Library`), Media Library lokal, dukungan link `?lang=id` / `?lang=en`, serta isolasi COOP/COEP (`coi-serviceworker.js` cache `mr-app-109`).
 
 ## Privasi
 - File audio & video diproses **100% lokal di perangkat** dan tidak pernah diunggah ke server mana pun.
