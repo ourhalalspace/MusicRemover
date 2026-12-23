@@ -167,9 +167,13 @@ async function run() {
   await test("Runtime & architecture guards: extracted app.js, SW precache, WebGPU fallback", () => {
     const htmlSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
     assert(htmlSrc.includes('src="app.js?v='), "index.html must load extracted app.js");
-    assert(!fs.existsSync(path.join(ROOT, "coi-bootstrap.js")), "orphan coi-bootstrap.js should not exist");
+    assert(htmlSrc.includes('src="coi-bootstrap.js?v='), "index.html must load coi-bootstrap.js");
+    assert(htmlSrc.includes('src="model-fetcher.js?v='), "index.html must load model-fetcher.js");
+    assert(htmlSrc.includes('http-equiv="Content-Security-Policy"'), "index.html must include CSP meta tag");
 
     const swSrc = fs.readFileSync(path.join(ROOT, "coi-serviceworker.js"), "utf8");
+    assert(swSrc.includes('"coi-bootstrap.js"'), "SW PRECACHE_SCRIPTS must include coi-bootstrap.js");
+    assert(swSrc.includes('"model-fetcher.js"'), "SW PRECACHE_SCRIPTS must include model-fetcher.js");
     assert(swSrc.includes('"app.js"'), "SW PRECACHE_SCRIPTS must include app.js");
     assert(swSrc.includes('"i18n.js"'), "SW PRECACHE_SCRIPTS must include i18n.js");
 

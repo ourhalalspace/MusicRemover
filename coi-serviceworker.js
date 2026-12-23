@@ -19,8 +19,8 @@ var PRECACHE_STATIC = [
   "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
-  "theme.js", "i18n.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "app.js", "styles/fonts.css", "styles/studio.css", "styles/liquid-glass.css",
-  "models-config.js", "media-demux.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "mobile.js", "convenience.js",
+  "coi-bootstrap.js", "theme.js", "i18n.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "app.js", "styles/fonts.css", "styles/studio.css", "styles/liquid-glass.css",
+  "models-config.js", "model-fetcher.js", "media-demux.js", "exporter.js", "mp4mux.js", "zip.js", "vp9webm.js", "mobile.js", "convenience.js",
   "worker.js", "dsp.js", "dsp-worker.js", "spleeter-stages.js", "pipeline.js", "dsp-pool.js", "firstproc.js", "encoder.js",
 ];
 
@@ -60,8 +60,20 @@ async function dropOldCaches() {
 }
 
 self.addEventListener("install", function (event) {
-  self.skipWaiting();
-  event.waitUntil(precache());
+  event.waitUntil(precache().then(function () {
+    /* Only skipWaiting automatically on fresh install (no active controller yet) so COI activates immediately.
+       When updating an existing active SW, wait for explicit SKIP_WAITING so active audio jobs are never disrupted. */
+    if (!self.registration || !self.registration.active) {
+      return self.skipWaiting();
+    }
+  }));
+});
+
+self.addEventListener("message", function (event) {
+  var data = event && event.data;
+  if (data && data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", function (event) {

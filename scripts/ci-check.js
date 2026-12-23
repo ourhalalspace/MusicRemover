@@ -580,7 +580,7 @@ check("2. Inline script syntax validation", () => {
       fs.unlinkSync(tmp);
     }
   }
-  assert(count >= 1, "Expected inline scripts in index.html");
+  assert.strictEqual(count, 0, "Executable inline scripts are forbidden in index.html (strict CSP)");
   const ldRx = /<script[^>]*\btype="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi;
   let ldm;
   while ((ldm = ldRx.exec(html)) !== null) {
@@ -653,8 +653,9 @@ check("5. Spleeter identity reconstruction", () => {
 // 6. Asset-version consistency
 check("6. Asset-version consistency", () => {
   const html = read("index.html");
-  const m = html.match(/var\s+ASSET_V\s*=\s*"([^"]+)"/);
-  assert(m, "ASSET_V not found in index.html");
+  const boot = fs.existsSync(path.join(ROOT, "coi-bootstrap.js")) ? read("coi-bootstrap.js") : html;
+  const m = boot.match(/var\s+ASSET_V\s*=\s*"([^"]+)"/) || html.match(/var\s+ASSET_V\s*=\s*"([^"]+)"/);
+  assert(m, "ASSET_V not found in coi-bootstrap.js or index.html");
   const v = m[1];
   const qMatches = html.match(/\?v=(\d+)/g) || [];
   assert(qMatches.length > 0, "No ?v= query strings found in index.html");
@@ -666,7 +667,7 @@ check("6. Asset-version consistency", () => {
     assert(src.includes(`"?v=${v}"`), `${wf} missing fallback "?v=${v}"`);
   }
   const verTxt = read("VERSION.txt").trim();
-  assert(verTxt.includes("1.0.1"), `Unexpected VERSION.txt: ${verTxt}`);
+  assert(verTxt.includes("1.1.0"), `Unexpected VERSION.txt: ${verTxt}`);
 });
 
 // 7. Service-worker precache consistency

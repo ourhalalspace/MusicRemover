@@ -17,6 +17,16 @@
 
   function detectInitialLang() {
     try {
+      if (typeof location !== "undefined" && location.search) {
+        var qm = /[?&]lang=(id|en)(?:&|$)/i.exec(location.search);
+        if (qm && qm[1]) {
+          var normalized = qm[1].toLowerCase();
+          try { localStorage.setItem(LANG_KEY, normalized); } catch (se) {}
+          return normalized;
+        }
+      }
+    } catch (e) {}
+    try {
       var saved = localStorage.getItem(LANG_KEY);
       if (saved === "en" || saved === "id") return saved;
     } catch (e) {}
@@ -655,6 +665,11 @@
     [/^(.+?)\s*·\s*COI Nonaktif$/i, "$1 · COI Inactive"],
     [/^Unduh otomatis saat mulai$/i, "Auto-download on start"],
     [/^Unduh otomatis sekali$/i, "Auto-downloads once"],
+    [/^Normalisasi Volume Vokal$/i, "Normalize Vocal Volume"],
+    [/^Simpan ke Galeri \/ Bagikan$/i, "Save to Gallery / Share"],
+    [/^Volume vokal dinormalisasi ke (\d+)% \(aman tanpa clipping\)\.$/i, "Vocal volume normalized to $1% (safe, no clipping)."],
+    [/^Volume vokal sudah optimal \((\d+)%\)\.$/i, "Vocal volume is already optimal ($1%)."],
+    [/^File cukup panjang \((.+?)\)\. Di HP, disarankan pakai Potong Rentang \(Trim\) agar lebih cepat & hemat RAM\.$/i, "Long file ($1). On mobile, consider using Trim Range for faster processing & lower RAM."],
     [/^Dibuka dari browser aplikasi\? Untuk hasil tercepat & unduhan lancar, buka di Chrome atau Safari\.$/i, "Opened inside an app? For fastest processing & smooth downloads, open in Chrome or Safari."],
     [/^Ketuk ikon menu \(⋮ atau ⋯\) di pojok kanan atas lalu pilih "Buka di browser eksternal" atau "Buka di Safari"\.$/i, "Tap the menu icon (⋮ or ⋯) at the top right and choose \"Open in external browser\" or \"Open in Safari\"."],
     [/^Sumber:\s*Unduh HuggingFace$/i, "Source: HuggingFace Download"],

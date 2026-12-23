@@ -62,10 +62,10 @@
       "hashes": [{ "alg": "SHA-256", "content": "21170482d5553916d6e409b46ef5d350fe98c390708f11c33ae6543f39f84e0a" }]
     },
     {
-      "type": "machine-learning-model",
-      "name": "Kim_Vocal_2.fp16.onnx (part1 + part2)",
-      "licenses": [{ "license": { "name": "NOASSERTION (BLOCKED/UNRESOLVED community model by KimberleyJSN; retained per owner decision DEC-004)" } }],
-      "hashes": [{ "alg": "SHA-256", "content": "4751039bb3c9424aab3405f9a4b67571823ed652eba76246c618343c162e82bb" }]
+      "type": "service",
+      "name": "Cloudflare Web Analytics",
+      "description": "Cookieless aggregate pageview analytics beacon (no audio/video or PII transmitted).",
+      "externalReferences": [{ "type": "website", "url": "https://www.cloudflare.com/web-analytics/" }]
     }
   ]
 }

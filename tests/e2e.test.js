@@ -74,6 +74,7 @@ async function run() {
     const pageErrors = [];
     const cspViolations = [];
 
+    await page.route("**/*cloudflareinsights.com/**", (route) => route.fulfill({ status: 204, body: "" }));
     page.on("console", (msg) => {
       if (msg.type() === "error") consoleErrors.push(msg.text());
     });
@@ -85,7 +86,7 @@ async function run() {
       });
     });
 
-    await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await page.goto(baseUrl + "?lang=id", { waitUntil: "networkidle" });
     await page.waitForTimeout(1200);
     // Allow COI service worker reload if needed
     const isolated1 = await page.evaluate(() => self.crossOriginIsolated);
@@ -97,9 +98,12 @@ async function run() {
     const state = await page.evaluate(() => ({
       crossOriginIsolated: !!self.crossOriginIsolated,
       hasSAB: typeof SharedArrayBuffer === "function",
+      hasCspMeta: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'),
       hasModelFetcher: !!(window.MRModelFetcher && typeof window.MRModelFetcher.fetchPart === "function"),
       hasAv01: !!(window.Mp4Mux && window.Mp4Mux.VIDEO_OK.indexOf("av01") >= 0),
       hasApplySwUpdate: typeof window.__mrApplySwUpdate === "function",
+      hasNormalizeBtn: !!document.getElementById("xnormBtn"),
+      langFromQuery: window.MRI18n ? window.MRI18n.getLang() : "",
       overflowPx: document.documentElement.scrollWidth - window.innerWidth,
       cspViolations: window.__cspViolations || [],
     }));
@@ -107,15 +111,18 @@ async function run() {
     cspViolations.push(...state.cspViolations);
     assert.strictEqual(state.crossOriginIsolated, true, "crossOriginIsolated must be true");
     assert.strictEqual(state.hasSAB, true, "SharedArrayBuffer must be available");
+    assert.strictEqual(state.hasCspMeta, true, "CSP meta tag must be present");
     assert.strictEqual(state.hasModelFetcher, true, "MRModelFetcher module must be loaded");
     assert.strictEqual(state.hasAv01, true, "Mp4Mux must support av01");
     assert.strictEqual(state.hasApplySwUpdate, true, "__mrApplySwUpdate must be exposed");
+    assert.strictEqual(state.hasNormalizeBtn, true, "Normalize vocal volume button must exist");
+    assert.strictEqual(state.langFromQuery, "id", "?lang=id must select Indonesian");
     assert(state.overflowPx <= 0, `Mobile 390px horizontal overflow detected: ${state.overflowPx}px`);
     assert.strictEqual(cspViolations.length, 0, `CSP violations: ${cspViolations.join("; ")}`);
     assert.strictEqual(pageErrors.length, 0, `Page errors: ${pageErrors.join("; ")}`);
     assert.strictEqual(consoleErrors.length, 0, `Console errors: ${consoleErrors.join("; ")}`);
 
-    console.log("PASS: E2E COI=true, SAB=true, strict CSP=0 violations, 0 errors, mobile 390px overflow=0px");
+    console.log("PASS: E2E COI=true, SAB=true, CSP=0 violations, MRModelFetcher=true, __mrApplySwUpdate=true, ?lang=id, mobile 390px overflow=0px");
   } finally {
     await browser.close();
     server.close();

@@ -299,8 +299,14 @@ function updatePreTrimNote() {
     return pad2(Math.floor(s / 60)) + ":" + pad2(s % 60);
   };
   var r = getPreTrimRange();
+  var totalSec = source.samples / SR;
+  var isNarrowMobile = (typeof window !== "undefined" && window.innerWidth <= 900) || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || "");
   if (!r.active) {
-    note.textContent = "Memproses seluruh durasi berkas (" + fmtTrimSec(source.samples / SR) + ").";
+    if (isNarrowMobile && totalSec > 900) {
+      note.textContent = "File cukup panjang (" + fmtTrimSec(totalSec) + "). Di HP, disarankan pakai Potong Rentang (Trim) agar lebih cepat & hemat RAM.";
+    } else {
+      note.textContent = "Memproses seluruh durasi berkas (" + fmtTrimSec(totalSec) + ").";
+    }
   } else {
     note.textContent = "Rentang proses aktif: " + fmtTrimSec(r.start / SR) + " – " + fmtTrimSec(r.end / SR) + " (" + fmtTrimSec(r.total / SR) + ").";
   }
@@ -1746,101 +1752,15 @@ async function saveModelToCache(part, buf) {
   }
 }
 async function fetchPart(part, signal) {
-  var buf = null, cache = null, cacheHit = false, alreadyVerified = false;
-  if (self.caches) {
-    try {
-      var names = [MODEL_CACHE_NAME];
-      for (var c = 0; c < names.length && !buf; c++) {
-        var box = await caches.open(names[c]);
-        var hit = await box.match(part.url);
-        if (hit) { buf = await hit.arrayBuffer(); cache = box; cacheHit = true; setStatus("Memeriksa cache: " + part.label); }
-      }
-    } catch (cacheReadError) { buf = null; cache = null; cacheHit = false; }
+  if (window.MRModelFetcher && typeof window.MRModelFetcher.fetchPart === "function") {
+    return window.MRModelFetcher.fetchPart(part, signal, {
+      cacheName: MODEL_CACHE_NAME,
+      setStatus: setStatus,
+      setBar: setBar,
+      appendWarn: appendWarn
+    });
   }
-  async function verify(data) {
-    setStatus("Memeriksa ukuran dan SHA-256 " + part.label + "…");
-    setBar(null);
-    var sha = await sha256(data);
-    return { sizeOk: data.byteLength === part.bytes, hashOk: sha === part.sha256 };
-  }
-  if (buf) {
-    var cachedCheck = await verify(buf);
-    if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
-    if (!cachedCheck.sizeOk || !cachedCheck.hashOk) {
-      try { if (cache) await cache.delete(part.url); } catch (e) {}
-      buf = null; cacheHit = false;
-      appendWarn("Cache model " + part.label + " tidak cocok dan telah dibuang. Mengunduh ulang dari sumber.");
-    } else alreadyVerified = true;
-  }
-  if (!buf) {
-    var urls = (Array.isArray(part.urls) && part.urls.length) ? part.urls : [part.url];
-    /* Alokasikan satu buffer model dengan ukuran pasti; hindari chunks -> Blob -> ArrayBuffer
-       yang menahan beberapa salinan file ONNX secara bersamaan pada Safari mobile. */
-    var target = new Uint8Array(part.bytes), got = 0;
-    try {
-      for (var uIdx = 0; uIdx < urls.length; uIdx++) {
-        if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
-        var fetchOpts = /^https?:\/\//i.test(urls[uIdx])
-          ? { signal: signal, mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }
-          : { signal: signal };
-        var res = await fetch(urls[uIdx], fetchOpts);
-        if (!res.ok) throw new Error("Unduh gagal HTTP " + res.status + " untuk " + part.label + (urls.length > 1 ? " (bagian " + (uIdx + 1) + "/" + urls.length + ")" : ""));
-        if (!res.body || !res.body.getReader) {
-          var chunk = new Uint8Array(await res.arrayBuffer());
-          if (got + chunk.byteLength > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; dihentikan.");
-          target.set(chunk, got);
-          got += chunk.byteLength;
-          chunk = null;
-          setStatus("Mengunduh " + part.label + "… " + Math.min(100, Math.round(got / part.bytes * 100)) + "%");
-          setBar(got / part.bytes);
-        } else {
-          var rd = res.body.getReader();
-          try {
-            for (;;) {
-              if (signal && signal.aborted) throw new DOMException("Unduhan dibatalkan.", "AbortError");
-              var step = await rd.read();
-              if (step.done) break;
-              if (!step.value || !step.value.byteLength) continue;
-              if (got + step.value.byteLength > part.bytes) throw new Error("Ukuran unduhan " + part.label + " melebihi ukuran resmi " + part.bytes + " byte; stream dihentikan.");
-              target.set(step.value, got);
-              got += step.value.byteLength;
-              setStatus("Mengunduh " + part.label + "… " + Math.min(100, Math.round(got / part.bytes * 100)) + "%");
-              setBar(got / part.bytes);
-            }
-          } catch (rdErr) {
-            try { await rd.cancel(); } catch (e) {}
-            throw rdErr;
-          } finally { try { rd.releaseLock(); } catch (e) {} }
-        }
-      }
-      if (got !== part.bytes) throw new Error("Ukuran unduhan " + part.label + " tidak lengkap: " + got + " dari " + part.bytes + " byte.");
-    } catch (err) {
-      target = null;
-      throw err;
-    }
-    buf = target.buffer;
-    target = null;
-  }
-  setStatus("Memvalidasi model " + part.label + "…");
-  var check = alreadyVerified ? { sizeOk: true, hashOk: true } : await verify(buf);
-  if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
-  if (!check.sizeOk || !check.hashOk) {
-    if (cacheHit && cache) { try { await cache.delete(part.url); } catch (e) {} }
-    var issues = [];
-    if (!check.sizeOk) issues.push("ukuran " + buf.byteLength + " byte, seharusnya " + part.bytes);
-    if (!check.hashOk) issues.push("SHA-256 tidak cocok");
-    throw new Error("Model " + part.label + " ditolak: " + issues.join("; ") + ". Model tidak akan dimuat ke Worker atau disimpan ke cache.");
-  }
-  /* Model segar yang sudah tervalidasi disimpan ke Cache Storage agar tidak diunduh ulang.
-     Entri cache lama yang sudah divalidasi tidak ditulis ulang. */
-  if (!cacheHit) {
-    setStatus("Menyimpan " + part.label + " ke cache browser…");
-    setBar(null);
-    var saved = await saveModelToCache(part, buf);
-    if (signal && signal.aborted) throw new DOMException("Persiapan model dibatalkan.", "AbortError");
-    if (!saved.ok) appendWarn("Model " + part.label + " tidak bisa disimpan ke cache browser (" + saved.why + "), jadi akan diunduh lagi lain kali. Model tetap dipakai untuk sesi ini.");
-  }
-  return { role: part.role, buf: buf, size: buf.byteLength, sizeOk: true, hashOk: true, label: part.label };
+  throw new Error("Modul MRModelFetcher belum dimuat. Muat ulang halaman.");
 }
 
 async function blobOf(rec) {
@@ -2129,12 +2049,42 @@ async function checkStorageHeadroom(estimatedBytes, label) {
   } catch (e) {}
   return true;
 }
+var lastExportedAudio = null;
+var lastExportedVideo = null;
+function canShareExportFile(blob, name) {
+  try {
+    if (!navigator || typeof navigator.share !== "function" || typeof navigator.canShare !== "function" || typeof File !== "function") return false;
+    var f = new File([blob], name, { type: blob.type || "application/octet-stream" });
+    return navigator.canShare({ files: [f] });
+  } catch (e) { return false; }
+}
+async function shareExportEntry(entry, statusEl) {
+  if (!entry || !entry.blob) return;
+  try {
+    var f = new File([entry.blob], entry.name, { type: entry.blob.type || "application/octet-stream" });
+    await navigator.share({ files: [f], title: entry.name });
+  } catch (e) {
+    if (e && e.name !== "AbortError" && statusEl) {
+      statusEl.textContent = "Gagal membuka menu bagikan: " + (e.message || e);
+    }
+  }
+}
 function downloadBlob(blob, name) {
   while (activeDownloadUrls.length >= 4) revokeTrackedDownload(activeDownloadUrls[0]);
   var url = URL.createObjectURL(blob);
   var ttlMs = (blob && blob.size > 50 * 1024 * 1024) ? (3 * 60 * 1000) : (90 * 1000);
   var entry = { url: url, timer: 0, revoked: false };
   activeDownloadUrls.push(entry);
+  if (blob && name) {
+    var isVid = /\.(mp4|mov|webm)$/i.test(name) || /^video\//i.test(blob.type || "");
+    if (isVid) {
+      lastExportedVideo = { blob: blob, name: name };
+      if ($("vshareLast")) $("vshareLast").hidden = !canShareExportFile(blob, name);
+    } else if (/\.(mp3|wav|m4a|aac|zip)$/i.test(name) || /^audio\//i.test(blob.type || "")) {
+      lastExportedAudio = { blob: blob, name: name };
+      if ($("xshareLast")) $("xshareLast").hidden = !canShareExportFile(blob, name);
+    }
+  }
   var a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -3975,6 +3925,7 @@ function updateExportUi() {
   }
   $("xinfo").textContent = info;
   $("xgo").disabled = busy || exportBusy || !pieces.length || seg < 0 || xs.outputSamples <= 0;
+  if ($("xnormBtn")) $("xnormBtn").disabled = busy || exportBusy || !pieces.length || xs.outputSamples <= 0;
   $("xpreview").disabled = busy || exportBusy || !pieces.length || xs.outputSamples <= 0;
   $("xstop").disabled = !exportBusy;
   ["xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xname"].forEach(function (id) { $(id).disabled = exportBusy || busy; });
@@ -3982,6 +3933,34 @@ function updateExportUi() {
   updateVideoUi();
   updateSourceUi();
   scheduleUiSync();
+}
+
+if ($("xnormBtn")) {
+  $("xnormBtn").onclick = function () {
+    if (exportBusy || busy || !$("xvgain")) return;
+    var pk = (peakStats && peakStats.peak > 0.001) ? peakStats.peak : 0;
+    if (!(pk > 0)) {
+      $("xst").textContent = "Volume vokal sudah optimal (100%).";
+      return;
+    }
+    var targetPct = Math.max(50, Math.min(150, Math.round((0.92 / pk) * 100)));
+    var curPct = +$("xvgain").value || 100;
+    if (Math.abs(targetPct - curPct) <= 2) {
+      $("xst").textContent = "Volume vokal sudah optimal (" + curPct + "%).";
+      return;
+    }
+    $("xvgain").value = String(targetPct);
+    saveX();
+    updateGainLabels();
+    updateExportUi();
+    $("xst").textContent = "Volume vokal dinormalisasi ke " + targetPct + "% (aman tanpa clipping).";
+  };
+}
+if ($("xshareLast")) {
+  $("xshareLast").onclick = function () { shareExportEntry(lastExportedAudio, $("xst")); };
+}
+if ($("vshareLast")) {
+  $("vshareLast").onclick = function () { shareExportEntry(lastExportedVideo, $("vst")); };
 }
 
 /* ---------- v10.23.0 (Fase 3): Pintas anti-kliping untuk gain ekspor (tidak mengubah vokal mentah) ---------- */
@@ -5135,7 +5114,8 @@ function initFlowUi() {
       if (pwaNote) pwaNote.textContent = "Tunggu proses selesai dulu sebelum memuat ulang agar hasil tidak hilang.";
       return;
     }
-    location.reload();
+    if (typeof window.__mrApplySwUpdate === "function") window.__mrApplySwUpdate();
+    else location.reload();
   };
   if (pwaDismiss) pwaDismiss.onclick = function () {
     if (pwaBar) pwaBar.hidden = true;

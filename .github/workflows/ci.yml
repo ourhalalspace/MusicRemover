@@ -29,3 +29,9 @@ jobs:
 
       - name: Run unit & i18n tests
         run: node tests/unit.test.js
+
+      - name: Install Playwright Chromium for E2E
+        run: npm install --no-save playwright && npx playwright install chromium
+
+      - name: Run browser E2E smoke tests
+        run: node tests/e2e.test.js
