@@ -568,7 +568,7 @@ check("1. Recursive JS/MJS syntax validation", () => {
 // 2. Inline <script> syntax validation
 check("2. Inline script syntax validation", () => {
   const html = read("index.html");
-  const rx = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+  const rx = /<script(?![^>]*\bsrc=)(?![^>]*\btype="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi;
   let m, count = 0;
   while ((m = rx.exec(html)) !== null) {
     count++;
@@ -581,6 +581,11 @@ check("2. Inline script syntax validation", () => {
     }
   }
   assert(count >= 1, "Expected inline scripts in index.html");
+  const ldRx = /<script[^>]*\btype="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi;
+  let ldm;
+  while ((ldm = ldRx.exec(html)) !== null) {
+    JSON.parse(ldm[1]);
+  }
 });
 
 // 3. Lexical scope / undeclared-identifier (no-undef) check across first-party JS and inline scripts
@@ -601,7 +606,7 @@ check("3. Lexical scope & no-undef validation", () => {
     errors.push(...checkNoUndef(rel, src, 0), ...verifyLexicalScopes(rel, src, 0));
   }
   const html = read("index.html");
-  const rx = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+  const rx = /<script(?![^>]*\bsrc=)(?![^>]*\btype="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi;
   let m;
   while ((m = rx.exec(html)) !== null) {
     const startLine = html.slice(0, m.index).split("\n").length - 1;

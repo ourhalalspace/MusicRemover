@@ -1158,6 +1158,18 @@ dialog.guide::backdrop { background: rgba(28, 24, 19, .54); backdrop-filter: blu
 .wave-play-btn.is-playing { background: var(--accent); color: #fff; border-color: var(--accent); }
 .wave-play-btn:disabled { opacity: .45; cursor: not-allowed; }
 #vpWaveformCanvas { touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+.privacy-trust-pill {
+  margin: 10px 0 0; padding: 6px 12px; border-radius: 999px;
+  font-size: .76rem; font-weight: 600; color: var(--muted, #475569);
+  background: rgba(14, 116, 255, .07); border: 1px solid rgba(14, 116, 255, .16);
+  display: inline-block; line-height: 1.35;
+}
+.pub-action-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.pub-action-row button, .pub-action-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 40px; padding: 8px 13px; border-radius: 11px; text-decoration: none;
+  font-size: .82rem; font-weight: 620;
+}
 .set-sub-divider { height: 1px; background: var(--line); margin: 2px 0; }
 .set-shortcut-box {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;

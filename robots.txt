@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ourhalalspace.github.io/MusicRemover/sitemap.xml

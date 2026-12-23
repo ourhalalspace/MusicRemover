@@ -342,6 +342,72 @@ function syncQuickModePills() {
   });
   syncQuickModePills();
 })();
+(function () {
+  var deferredInstall = null;
+  var installBtn = $("installAppBtn");
+  var shareBtn = $("shareAppBtn");
+  var pubMsg = $("pubActionMsg");
+  function setPubMsg(txt) { if (pubMsg) pubMsg.textContent = txt || ""; }
+
+  window.addEventListener("beforeinstallprompt", function (ev) {
+    ev.preventDefault();
+    deferredInstall = ev;
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener("click", async function () {
+      var isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || !!window.navigator.standalone;
+      if (isStandalone) {
+        setPubMsg("Aplikasi sudah terpasang di perangkat ini.");
+        return;
+      }
+      if (deferredInstall && typeof deferredInstall.prompt === "function") {
+        try {
+          deferredInstall.prompt();
+          var choice = await deferredInstall.userChoice;
+          deferredInstall = null;
+          setPubMsg(choice && choice.outcome === "accepted"
+            ? "Music Remover sedang dipasang ke perangkat Anda."
+            : "Pemasangan dibatalkan. Anda bisa memasangnya lagi kapan saja.");
+          return;
+        } catch (e) {}
+      }
+      var ua = navigator.userAgent || "";
+      if (/iPhone|iPad|iPod/i.test(ua)) {
+        setPubMsg("Di Safari iPhone/iPad: ketuk ikon Bagikan (Share) di bawah, lalu pilih Tambah ke Layar Utama.");
+      } else {
+        setPubMsg("Buka menu browser (⋮) lalu pilih Tambahkan ke Layar Utama / Instal Aplikasi.");
+      }
+    });
+  }
+
+  if (shareBtn) {
+    shareBtn.addEventListener("click", async function () {
+      var shareData = {
+        title: "Music Remover — Vocal Studio",
+        text: "Hapus musik latar & isolasi vokal langsung di browser (100% gratis, tanpa upload ke server).",
+        url: "https://ourhalalspace.github.io/MusicRemover/"
+      };
+      if (navigator.share) {
+        try {
+          await navigator.share(shareData);
+          setPubMsg("Terima kasih sudah membagikan Music Remover!");
+          return;
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
+        }
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareData.url);
+          setPubMsg("Tautan disalin ke clipboard!");
+          return;
+        }
+      } catch (e2) {}
+      setPubMsg("Salin tautan ini: " + shareData.url);
+    });
+  }
+})();
 function setWarn(t) { $("warn").textContent = t || ""; }
 function appendWarn(t) {
   if (!t) return;
