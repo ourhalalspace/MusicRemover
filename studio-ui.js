@@ -768,13 +768,17 @@
     }
 
     if (waveCanvas) {
-      waveCanvas.addEventListener("click", function (ev) {
-        var info = getTimelineInfo();
-        var dur = info.totalSec || waveDurationSec || 0;
-        if (!(dur > 0)) return;
+      var dragMode = "";
+      var dragPointerId = null;
+
+      function clientXToRatio(clientX) {
         var rect = waveCanvas.getBoundingClientRect();
-        if (!(rect.width > 0)) return;
-        var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        if (!(rect.width > 0)) return 0;
+        var innerW = Math.max(1, rect.width - 16);
+        return Math.max(0, Math.min(1, (clientX - rect.left - 8) / innerW));
+      }
+
+      function applySeekAtRatio(ratio, dur) {
         var targetAbs = ratio * dur;
         wavePlayheadSec = targetAbs;
         if (wavePreviewAudio && wavePreviewUrl) {
@@ -788,7 +792,101 @@
         }
         if (waveTime) waveTime.textContent = fmtSec(targetAbs) + " / " + fmtSec(dur);
         drawWaveform(ratio);
-      });
+      }
+
+      function applyDragAtClientX(clientX) {
+        var info = getTimelineInfo();
+        var dur = info.totalSec || waveDurationSec || 0;
+        if (!(dur > 0)) return;
+        var ratio = clientXToRatio(clientX);
+        var sec = Math.round(ratio * dur * 10) / 10;
+
+        if (dragMode === "start" && preTrimStartEl) {
+          var trimS = getTrimRangeSec(dur);
+          var maxStart = Math.max(0, trimS.end - 0.5);
+          var nextStart = Math.max(0, Math.min(maxStart, sec));
+          preTrimStartEl.value = String(Math.round(nextStart * 10) / 10);
+          preTrimStartEl.dispatchEvent(new Event("input", { bubbles: true }));
+          applySeekAtRatio(nextStart / dur, dur);
+          return;
+        }
+        if (dragMode === "end" && preTrimEndEl) {
+          var trimE = getTrimRangeSec(dur);
+          var minEnd = Math.min(dur, trimE.start + 0.5);
+          var nextEnd = Math.max(minEnd, Math.min(dur, sec));
+          preTrimEndEl.value = String(Math.round(nextEnd * 10) / 10);
+          preTrimEndEl.dispatchEvent(new Event("input", { bubbles: true }));
+          applySeekAtRatio(nextEnd / dur, dur);
+          return;
+        }
+        applySeekAtRatio(ratio, dur);
+      }
+
+      function startDrag(clientX, pointerId) {
+        var info = getTimelineInfo();
+        var dur = info.totalSec || waveDurationSec || 0;
+        if (!(dur > 0)) return;
+        var rect = waveCanvas.getBoundingClientRect();
+        var relX = clientX - rect.left;
+        var innerW = Math.max(1, rect.width - 16);
+        var trim = getTrimRangeSec(dur);
+        dragMode = "seek";
+        if (trim.active) {
+          var startX = 8 + (trim.start / dur) * innerW;
+          var endX = 8 + (trim.end / dur) * innerW;
+          var dStart = Math.abs(relX - startX);
+          var dEnd = Math.abs(relX - endX);
+          var hitTol = 24;
+          if (dStart <= hitTol && dStart <= dEnd) dragMode = "start";
+          else if (dEnd <= hitTol) dragMode = "end";
+        }
+        dragPointerId = pointerId != null ? pointerId : null;
+        if (dragPointerId != null && typeof waveCanvas.setPointerCapture === "function") {
+          try { waveCanvas.setPointerCapture(dragPointerId); } catch (e) {}
+        }
+        applyDragAtClientX(clientX);
+      }
+
+      function endDrag() {
+        if (dragPointerId != null && typeof waveCanvas.releasePointerCapture === "function") {
+          try { waveCanvas.releasePointerCapture(dragPointerId); } catch (e) {}
+        }
+        dragMode = "";
+        dragPointerId = null;
+      }
+
+      if (typeof root.PointerEvent === "function") {
+        waveCanvas.addEventListener("pointerdown", function (ev) {
+          if (ev.button != null && ev.button !== 0) return;
+          ev.preventDefault();
+          startDrag(ev.clientX, ev.pointerId);
+        });
+        waveCanvas.addEventListener("pointermove", function (ev) {
+          if (!dragMode) return;
+          if (dragPointerId != null && ev.pointerId !== dragPointerId) return;
+          ev.preventDefault();
+          applyDragAtClientX(ev.clientX);
+        });
+        waveCanvas.addEventListener("pointerup", endDrag);
+        waveCanvas.addEventListener("pointercancel", endDrag);
+      } else {
+        waveCanvas.addEventListener("touchstart", function (ev) {
+          if (!ev.touches || !ev.touches.length) return;
+          ev.preventDefault();
+          startDrag(ev.touches[0].clientX, null);
+        }, { passive: false });
+        waveCanvas.addEventListener("touchmove", function (ev) {
+          if (!dragMode || !ev.touches || !ev.touches.length) return;
+          ev.preventDefault();
+          applyDragAtClientX(ev.touches[0].clientX);
+        }, { passive: false });
+        waveCanvas.addEventListener("touchend", endDrag);
+        waveCanvas.addEventListener("touchcancel", endDrag);
+        waveCanvas.addEventListener("mousedown", function (ev) { startDrag(ev.clientX, null); });
+        root.addEventListener("mousemove", function (ev) { if (dragMode) applyDragAtClientX(ev.clientX); });
+        root.addEventListener("mouseup", endDrag);
+      }
+
       root.addEventListener("resize", syncPlayerWave);
       syncWavePlayBtn();
       drawWaveform(0);

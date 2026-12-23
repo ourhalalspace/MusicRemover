@@ -1157,6 +1157,7 @@ dialog.guide::backdrop { background: rgba(28, 24, 19, .54); backdrop-filter: blu
 }
 .wave-play-btn.is-playing { background: var(--accent); color: #fff; border-color: var(--accent); }
 .wave-play-btn:disabled { opacity: .45; cursor: not-allowed; }
+#vpWaveformCanvas { touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
 .set-sub-divider { height: 1px; background: var(--line); margin: 2px 0; }
 .set-shortcut-box {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
