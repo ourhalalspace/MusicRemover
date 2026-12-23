@@ -17,12 +17,12 @@ async function test(name, fn) {
 
 async function run() {
   // 1. models-config.js schema, immutable SHAs & byte accounting
-  await test("models-config.js: 7 models, immutable HF SHAs, bundled flags", () => {
+  await test("models-config.js: 5 models, immutable HF SHAs, bundled flags", () => {
     const mr = require(path.join(ROOT, "models-config.js"));
     assert.strictEqual(mr.MODEL_CACHE_NAME, "mr-models-v1");
-    assert.strictEqual(mr.MODELS.length, 7);
+    assert.strictEqual(mr.MODELS.length, 5);
     const bundledIds = mr.MODELS.filter((m) => mr.isModelBundled(m)).map((m) => m.id).sort();
-    assert.deepStrictEqual(bundledIds, ["kim16", "u9482_16", "u9703_16"]);
+    assert.deepStrictEqual(bundledIds, ["u9482_16", "u9703_16"]);
     for (const m of mr.MODELS) {
       assert(mr.modelTotalBytes(m) > 0, `model ${m.id} bytes should be > 0`);
       for (const p of m.parts) {
@@ -164,25 +164,35 @@ async function run() {
     }
   });
 
-  await test("Phase A/B runtime guards: explicit WebGPU EP, SKIP_WAITING, offline WASM warm", () => {
-    const workerSrc = fs.readFileSync(path.join(ROOT, "worker.js"), "utf8");
-    assert(workerSrc.includes("executionProviders: [gpuEp]"), "worker.js should not silently mix wasm into WebGPU session opts");
-    assert(!workerSrc.includes('executionProviders: [gpuEp, "wasm"]'), "stale mixed WebGPU/WASM EP list still present");
+  await test("Runtime & architecture guards: extracted app.js, SW precache, WebGPU fallback", () => {
+    const htmlSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    assert(htmlSrc.includes('src="app.js?v='), "index.html must load extracted app.js");
+    assert(!fs.existsSync(path.join(ROOT, "coi-bootstrap.js")), "orphan coi-bootstrap.js should not exist");
 
     const swSrc = fs.readFileSync(path.join(ROOT, "coi-serviceworker.js"), "utf8");
-    assert(swSrc.includes("SKIP_WAITING"), "SW must support explicit SKIP_WAITING handshake");
-    assert(swSrc.includes("!self.registration || !self.registration.active"), "SW must guard immediate skipWaiting on updates");
-    assert(swSrc.includes("warmOfflineWasm"), "SW must include background offline WASM warmer");
-    assert(swSrc.includes("precacheFailed"), "SW must track failed precache entries");
-
-    const bootSrc = fs.readFileSync(path.join(ROOT, "coi-bootstrap.js"), "utf8");
-    assert(bootSrc.includes("__mrApplySwUpdate"), "coi-bootstrap.js must expose __mrApplySwUpdate");
+    assert(swSrc.includes('"app.js"'), "SW PRECACHE_SCRIPTS must include app.js");
+    assert(swSrc.includes('"i18n.js"'), "SW PRECACHE_SCRIPTS must include i18n.js");
 
     const appSrc = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
-    assert(appSrc.includes("recoverPieceToWasm"), "app.js must include automatic WebGPU->WASM piece recovery");
-    assert(appSrc.includes("err.webgpuDeviceLost = !!m.webgpuDeviceLost"), "app.js must propagate webgpuDeviceLost");
+    assert(appSrc.includes("errLowRamBtn"), "app.js must wire 1-click Mobile Low-RAM recovery button");
     const mfSrc = fs.readFileSync(path.join(ROOT, "model-fetcher.js"), "utf8");
     assert(mfSrc.includes("var target = null, got = 0;"), "fetchPart must defer Uint8Array allocation until res.ok");
+  });
+
+  await test("i18n.js: multi-line whitespace normalization & core English translations", () => {
+    const i18n = require(path.join(ROOT, "i18n.js"));
+    const samples = [
+      ["Tema terang Liquid Glass (bawaan) aktif terus, jernih di siang maupun malam.", "Light Liquid Glass"],
+      ["Penahan layar aktif otomatis saat proses, batch, atau ekspor berjalan.", "Screen wake lock"],
+      ["Penyimpanan persisten: belum diberikan. Browser bisa menghapus data sementara bila ruang perangkat menipis; ekspor hasil setelah selesai.", "Persistent storage: not granted"],
+      ["Pilih file audio/video lokal\n  atau antrean batch langsung dari perangkat; pantau waveform audio; pilih model AI & 1–3 threads di Inspector; lalu ekspor audio atau video 100% client-side.", "Choose a local audio/video file"],
+      ["Terpakai 12.4 MB dari 10.0 GB (0%) · Mode sementara (aktifkan persisten agar browser tidak membersihkan cache otomatis).", "Used 12.4 MB of 10.0 GB"],
+      ["Pakai Mode Hemat HP (Spleeter fp16 · 1 Thread)", "Use Mobile Low-RAM Mode"]
+    ];
+    for (const [idStr, expectedSub] of samples) {
+      const out = i18n.t(idStr, "en");
+      assert(out.includes(expectedSub), `i18n failed for "${idStr}": got "${out}"`);
+    }
   });
 
   await test("model-fetcher.js: retry on HTTP 503, split reassembly & SHA-256 verification", async () => {

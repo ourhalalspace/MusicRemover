@@ -26,3 +26,6 @@ jobs:
 
       - name: Run MusicRemover CI checks
         run: node scripts/ci-check.js
+
+      - name: Run unit & i18n tests
+        run: node tests/unit.test.js

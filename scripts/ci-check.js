@@ -783,7 +783,7 @@ check("11. Cache/storage isolation, branding, CDN & innerHTML scan", () => {
     }
     assert(!src.includes("innerHTML"), `innerHTML found in ${rel}`);
   }
-  assert(read("index.html").includes('var HISTORY_KEY = "musicremover-v1-history"'), "index.html HISTORY_KEY not set to musicremover-v1-history");
+  assert(read("app.js").includes('var HISTORY_KEY = "musicremover-v1-history"'), "app.js HISTORY_KEY not set to musicremover-v1-history");
   assert(read("studio-ui.js").includes('"musicremover-v1-history"'), "studio-ui.js history key mismatch");
   const studioCss = read("styles/studio.css");
   assert(!/\[data-mode="vstop"\],\s*(?:\/\*[\s\S]*?\*\/\s*)?dialog\.guide/.test(studioCss), "Broken trailing comma merging .ab-main stop rule into dialog.guide");

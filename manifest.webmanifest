@@ -1,8 +1,8 @@
 {
   "name": "Music Remover — Vocal Studio",
   "short_name": "Music Remover",
-  "description": "Pisahkan vokal dan musik dari file audio atau video lokal secara langsung di browser dengan WebGPU & WASM.",
-  "lang": "id",
+  "description": "Local client-side AI vocal remover for audio & video (WebGPU & WASM) — 100% private in your browser.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -24,6 +24,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Vocal Studio",
+      "short_name": "Studio",
+      "description": "Separate vocals from local audio or video",
+      "url": "./",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Media Library",
+      "short_name": "Library",
+      "description": "Open saved vocal results and history",
+      "url": "./#library",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }
