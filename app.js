@@ -3475,14 +3475,11 @@ async function runGo(resume, _autoRetry) {
   $("processTime").textContent = "Menghitung waktu pemrosesan vokal…";
   if ($("pcsel").value === "0") {
     var wholeWavBytes = source.samples * 4;
-    var warningLimit = (IS_MOBILE ? 64 : 256) * 1048576;
-    var tempKindLabel = sourceAllowsWavExport() ? "satu WAV utuh" : "satu file hasil sementara utuh";
-    var noSplitText = "Mode Tanpa pecah akan menyimpan " + tempKindLabel + " (perkiraan " + mb(wholeWavBytes) + " di penyimpanan lokal). Inferensi model tetap dilakukan dalam jendela internal " + subText(model) + ". Bila OPFS tersedia, hasil ditulis bertahap per jendela; bila tidak, buffer hasil utuh memerlukan RAM tambahan.";
-    if (!batchBusy && wholeWavBytes > warningLimit && !confirm(noSplitText + " Risiko kehabisan memori lebih tinggi pada perangkat ini. Tetap lanjut dengan pilihan Tanpa pecah?")) {
-      $("processTime").textContent = "Pemrosesan belum dimulai; pilihan Tanpa pecah tetap tersimpan.";
+    var warningLimit = (IS_MOBILE ? 180 : 512) * 1048576;
+    if (!batchBusy && wholeWavBytes > warningLimit && !confirm("File ini cukup panjang (±" + mb(wholeWavBytes) + " ruang sementara di perangkat). Tetap lanjut proses penuh?")) {
+      $("processTime").textContent = "Pemrosesan belum dimulai.";
       return;
     }
-    setWarn(noSplitText);
   }
   runStartedAt = performance.now();
   var runId = ++runIdCounter;

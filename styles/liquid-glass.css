@@ -668,21 +668,40 @@ button.nav-tab.is-active {
    Unified iOS 26 Floating Liquid Glass Bottom Dock (Studio & Library)
    ========================================================================== */
 @media (max-width: 959px) {
+  html, body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+  .studio-shell,
+  .studio-main,
+  .vocal-workspace,
+  .vocal-stage-col,
+  .card,
+  .selected-file-name,
+  #waveTitle,
+  .video-meta,
+  #vdiag {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
   .studio-topbar {
     padding: max(8px, env(safe-area-inset-top)) 14px 8px;
   }
 
-  /* Studio/Library Floating Liquid Glass Mobile Tabbar (2-Tab Capsule) */
+  /* Studio/Library Floating Liquid Glass Mobile Tabbar (Compact 2-Tab Capsule for iOS 26 Safari) */
   .mobile-tabbar {
     position: fixed;
     top: auto;
     left: 16px;
     right: 16px;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(6px, env(safe-area-inset-bottom));
     z-index: var(--z-mobile-nav, 55);
     margin: 0;
-    height: 62px;
-    padding: 5px;
+    height: 54px;
+    padding: 4px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
@@ -702,20 +721,20 @@ button.nav-tab.is-active {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    min-height: 50px;
-    padding: 4px 6px;
+    gap: 1px;
+    min-height: 44px;
+    padding: 3px 6px;
     border-radius: 9999px;
     border: 1px solid transparent;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 640;
     color: var(--muted);
     text-decoration: none;
   }
   .mobile-tabbar svg {
-    width: 20px;
-    height: 20px;
-    flex: 0 0 20px;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
   }
   .mobile-tabbar a.is-active,
   .mobile-tabbar button.is-active {
@@ -728,10 +747,10 @@ button.nav-tab.is-active {
 
   /* Slim Floating Glass Quick Action Bar (Never Cluttered, Never Clipped) */
   .action-bar {
-    bottom: calc(80px + max(10px, env(safe-area-inset-bottom)));
+    bottom: calc(66px + max(6px, env(safe-area-inset-bottom)));
     left: 16px;
     right: 16px;
-    padding: 7px 9px 7px 14px;
+    padding: 5px 8px 5px 12px;
     border-radius: 9999px;
     border: 1px solid var(--glass-border);
     background: var(--bar-bg);
@@ -746,31 +765,31 @@ button.nav-tab.is-active {
     display: none;
   }
   .action-bar .ab-meta {
-    margin-bottom: 3px;
-    font-size: 0.7rem;
+    margin-bottom: 2px;
+    font-size: 0.68rem;
   }
   .action-bar .ab-status {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .action-bar button.ab-main {
-    min-height: 38px;
-    padding: 8px 16px;
-    font-size: 0.82rem;
+    min-height: 36px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
   }
 
-  /* Generous Bottom Clearance so Footer & Empty States NEVER Clip */
+  /* Generous Bottom Clearance so Footer & Cards Scroll Cleanly Above iOS 26 Floating Bars */
   main.studio-canvas {
-    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+    padding-bottom: calc(190px + env(safe-area-inset-bottom));
   }
   #libraryView {
     padding-bottom: 24px;
   }
   main.app-shell {
     padding-top: max(14px, env(safe-area-inset-top));
-    padding-bottom: calc(108px + env(safe-area-inset-bottom));
+    padding-bottom: calc(120px + env(safe-area-inset-bottom));
   }
 
   /* Library Mobile Toolbar Stacks Cleanly if Narrow */

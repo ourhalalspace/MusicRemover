@@ -584,19 +584,6 @@
       lastWaveFile = fileOrBlob;
       lastWaveUsedPcm = false;
 
-      var maxDecodeBytes = isMobileDevice() ? (24 * 1024 * 1024) : (48 * 1024 * 1024);
-      if (fileOrBlob && fileOrBlob.size > maxDecodeBytes) {
-        waveDecodeToken += 1;
-        wavePeaks = null;
-        if (waveEmpty) {
-          waveEmpty.hidden = false;
-          waveEmpty.textContent = "Berkas besar (" + fmtBytes(fileOrBlob.size) + ") — pratinjau waveform dilewati untuk menjaga RAM perangkat. Pemrosesan & seek tetap aktif.";
-        }
-        syncWavePlayBtn();
-        drawWaveform(0);
-        return;
-      }
-
       var token = ++waveDecodeToken;
       if (waveEmpty) {
         waveEmpty.hidden = false;
