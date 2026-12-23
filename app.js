@@ -547,15 +547,15 @@ function paintModelCard() {
   } else if (isCached) {
     setPill(badge, "Tersimpan di perangkat (siap offline)", "cached");
     setPill(stBadge, "Tersimpan · belum aktif", "cached");
-    if (stText) stText.textContent = m.label + " sudah terverifikasi SHA-256 di cache perangkat dan siap dipakai offline.";
+    if (stText) stText.textContent = m.label + " sudah tersimpan aman di perangkat dan siap dipakai offline.";
   } else if (isModelBundled(m)) {
     setPill(badge, "Tersedia di paket aplikasi", "");
     setPill(stBadge, "Siap diambil dari paket", "");
-    if (stText) stText.textContent = m.label + " (" + m.bytesLabel + ") dibundel bersama aplikasi; akan dimuat ke cache perangkat saat proses dimulai.";
+    if (stText) stText.textContent = m.label + " (" + m.bytesLabel + ") sudah tersedia di aplikasi dan siap langsung digunakan.";
   } else {
-    setPill(badge, "Unduh dari HuggingFace", "");
-    setPill(stBadge, "Unduh eksternal saat mulai", "");
-    if (stText) stText.textContent = m.label + " (" + m.bytesLabel + ") tidak dibundel di repo; akan diunduh dari HuggingFace & diverifikasi SHA-256 saat proses dimulai.";
+    setPill(badge, "Unduh otomatis saat mulai", "");
+    setPill(stBadge, "Unduh otomatis sekali", "");
+    if (stText) stText.textContent = m.label + " (" + m.bytesLabel + ") akan diunduh otomatis sekali saat pertama kali proses dimulai, lalu tersimpan di perangkat.";
   }
 }
 function syncProcessButtons() {

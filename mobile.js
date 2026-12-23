@@ -233,7 +233,7 @@
     var iso = !!(win && win.crossOriginIsolated);
     var hasSab = typeof SharedArrayBuffer === "function" || !!(win && win.SharedArrayBuffer);
     var hasSw = !!(nav && nav.serviceWorker);
-    var uaHint = /FBAN|FBAV|Instagram|Line\/|TikTok|BytedanceWebview|MicroMessenger|Twitter|Snapchat|; wv\)/i.test(ua);
+    var uaHint = /FBAN|FBAV|Instagram|Barcelona|Line\/|TikTok|BytedanceWebview|MicroMessenger|Twitter|Snapchat|; wv\)/i.test(ua);
     var iosWebView = /iPhone|iPad|iPod/i.test(ua) && /AppleWebKit/i.test(ua) && !/Safari\//i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
     var suspected = uaHint || iosWebView;
     var isolated = iso && hasSab;
