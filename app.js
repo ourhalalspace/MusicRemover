@@ -279,6 +279,69 @@ function setErr(e) {
     setWarn("Mode Hemat HP aktif (Spleeter fp16 · 1 thread · segmen 1 menit). Tekan Mulai Pisahkan Vokal untuk mencoba lagi.");
   });
 })();
+function getPreTrimRange() {
+  var totalSamples = source ? source.samples : 0;
+  if (!totalSamples) return { start: 0, end: 0, total: 0, active: false };
+  var sEl = $("preTrimStart"), eEl = $("preTrimEnd");
+  var sSec = sEl && sEl.value !== "" ? Math.max(0, Number(sEl.value) || 0) : 0;
+  var eSec = eEl && eEl.value !== "" ? Math.max(0, Number(eEl.value) || 0) : 0;
+  var start = Math.min(totalSamples, Math.round(sSec * SR));
+  var end = eSec > sSec ? Math.min(totalSamples, Math.round(eSec * SR)) : totalSamples;
+  if (end <= start) { start = 0; end = totalSamples; }
+  return { start: start, end: end, total: Math.max(1, end - start), active: start > 0 || end < totalSamples };
+}
+function updatePreTrimNote() {
+  var note = $("preTrimNote");
+  if (!note) return;
+  if (!source) { note.textContent = "Memproses seluruh durasi berkas."; return; }
+  var fmtTrimSec = function (sec) {
+    var s = Math.max(0, Math.round(sec || 0));
+    return pad2(Math.floor(s / 60)) + ":" + pad2(s % 60);
+  };
+  var r = getPreTrimRange();
+  if (!r.active) {
+    note.textContent = "Memproses seluruh durasi berkas (" + fmtTrimSec(source.samples / SR) + ").";
+  } else {
+    note.textContent = "Rentang proses aktif: " + fmtTrimSec(r.start / SR) + " – " + fmtTrimSec(r.end / SR) + " (" + fmtTrimSec(r.total / SR) + ").";
+  }
+}
+function syncQuickModePills() {
+  var bar = $("quickModeBar");
+  if (!bar || !modelEl) return;
+  var curId = currentModel() ? currentModel().id : "";
+  var pills = bar.querySelectorAll("[data-quick-mode]");
+  for (var i = 0; i < pills.length; i++) {
+    var active = pills[i].getAttribute("data-quick-mode") === curId;
+    pills[i].classList.toggle("is-active", active);
+    pills[i].setAttribute("aria-pressed", active ? "true" : "false");
+  }
+}
+(function () {
+  var bar = $("quickModeBar");
+  if (bar) {
+    bar.addEventListener("click", function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest("[data-quick-mode]") : null;
+      if (!btn || (typeof busy !== "undefined" && busy)) return;
+      var targetId = btn.getAttribute("data-quick-mode");
+      if (!targetId || !modelEl) return;
+      for (var i = 0; i < MODELS.length; i++) {
+        if (MODELS[i].id === targetId) { modelEl.selectedIndex = i; break; }
+      }
+      modelEl.dispatchEvent(new Event("change"));
+      syncQuickModePills();
+    });
+  }
+  if (modelEl) modelEl.addEventListener("change", syncQuickModePills);
+  var sEl = $("preTrimStart"), eEl = $("preTrimEnd"), rBtn = $("preTrimReset");
+  if (sEl) sEl.addEventListener("input", updatePreTrimNote);
+  if (eEl) eEl.addEventListener("input", updatePreTrimNote);
+  if (rBtn) rBtn.addEventListener("click", function () {
+    if (sEl) sEl.value = "";
+    if (eEl) eEl.value = "";
+    updatePreTrimNote();
+  });
+  syncQuickModePills();
+})();
 function setWarn(t) { $("warn").textContent = t || ""; }
 function appendWarn(t) {
   if (!t) return;
@@ -3426,7 +3489,9 @@ async function runGo(resume, _autoRetry) {
     $("peakNote").textContent = "";
   var cq0 = $("clipQuickNote"); if (cq0) { cq0.textContent = ""; cq0.hidden = true; }
   }
-  var total = source.samples;
+  var trimRange = getPreTrimRange();
+  var rangeStart = trimRange.start;
+  var total = trimRange.total;
   var storageNote = "";
   try { storageNote = await checkStorageCapacity(total); if (storageNote && /lebih kecil dari kebutuhan/i.test(storageNote)) appendWarn(storageNote); } catch (e) {}
   var nPiece = Math.ceil(total / PIECE);
@@ -3438,8 +3503,8 @@ async function runGo(resume, _autoRetry) {
       await waitIfBatchPaused();
       if (stopFlag || batchStop) break;
       piecePeakSnap = { peak: peakStats.peak, clipped: peakStats.clipped, samples: peakStats.samples };
-      var start = p * PIECE;
-      var len = Math.min(PIECE, total - start);
+      var start = rangeStart + p * PIECE;
+      var len = Math.min(PIECE, (rangeStart + total) - start);
       var sink = await beginPiece(p + 1, len);
       activeSink = sink;
       var SUBm = subFor(model);

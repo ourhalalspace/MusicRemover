@@ -5,24 +5,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#e7eff9">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=102"></script>
-<script src="i18n.js?v=102"></script>
+<script src="theme.js?v=103"></script>
+<script src="i18n.js?v=103"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png?v=102">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=102">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=103">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=103">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Music Remover">
 <title>Music Remover — Vocal Studio</title>
+<meta name="description" content="Remove background music and isolate clean vocals from local audio or video directly in your browser. 100% free, private, WebGPU & WASM.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ourhalalspace.github.io/MusicRemover/">
+<meta property="og:title" content="Music Remover — Local AI Vocal Studio">
+<meta property="og:description" content="Remove background music and isolate clean vocals from audio & video 100% client-side in your browser. Free, private, zero uploads.">
+<meta property="og:image" content="https://ourhalalspace.github.io/MusicRemover/icons/og-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Music Remover — Local AI Vocal Studio">
+<meta name="twitter:description" content="Remove background music and isolate clean vocals from audio & video directly in your browser. 100% free & private.">
+<meta name="twitter:image" content="https://ourhalalspace.github.io/MusicRemover/icons/og-preview.png">
 <link rel="preload" href="fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles/fonts.css?v=102">
-<link rel="stylesheet" href="styles/studio.css?v=102">
-<link rel="stylesheet" href="styles/liquid-glass.css?v=102">
+<link rel="stylesheet" href="styles/fonts.css?v=103">
+<link rel="stylesheet" href="styles/studio.css?v=103">
+<link rel="stylesheet" href="styles/liquid-glass.css?v=103">
 <script>
 /* Isolasi COOP/COEP untuk Music Remover standalone (WebGPU & SharedArrayBuffer WASM threads). */
 /* Satu-satunya konstanta versi aset lokal. Semua ?v= pada skrip lokal harus sama dengan nilai ini (diperiksa tes). */
-var ASSET_V = "102";
+var ASSET_V = "103";
 (function () {
   if (window.top !== window.self) return;
   if (!("serviceWorker" in navigator) || !self.isSecureContext) return;
@@ -331,6 +343,19 @@ var ASSET_V = "102";
                   <h2 id="processHeading">Proses Pemisahan Vokal</h2>
                 </div>
               </div>
+              <div class="quick-mode-bar" id="quickModeBar" role="group" aria-label="Mode cepat pemisahan vokal">
+                <button type="button" class="quick-mode-pill" data-quick-mode="sp16">⚡ Cepat · HP</button>
+                <button type="button" class="quick-mode-pill" data-quick-mode="u9703_16">✨ Vokal Bersih</button>
+              </div>
+              <details class="adv pre-trim-box" id="preTrimDetails">
+                <summary>Potong rentang sebelum proses (hemat waktu &amp; RAM)</summary>
+                <div class="pre-trim-grid">
+                  <label>Mulai (detik)<input id="preTrimStart" type="number" min="0" step="0.5" placeholder="0" inputmode="decimal"></label>
+                  <label>Akhir (detik)<input id="preTrimEnd" type="number" min="0" step="0.5" placeholder="Penuh" inputmode="decimal"></label>
+                  <button type="button" class="ghost pre-trim-reset" id="preTrimReset">Reset</button>
+                </div>
+                <p id="preTrimNote" class="sub" role="status" aria-live="polite">Memproses seluruh durasi berkas.</p>
+              </details>
               <div class="primary-actions" id="primaryActionsWrap">
                 <button id="resume" type="button" class="primary-cta" hidden>Lanjutkan dari bagian terakhir</button>
                 <div class="transport-top">
@@ -883,21 +908,21 @@ var ASSET_V = "102";
 </div>
 </dialog>
 
-<script src="models-config.js?v=102"></script>
-<script src="media-demux.js?v=102"></script>
-<script src="exporter.js?v=102"></script>
-<script src="mp4mux.js?v=102"></script>
-<script src="zip.js?v=102"></script>
-<script src="vp9webm.js?v=102"></script>
-<script src="vp-diag.js?v=102"></script>
-<script src="mobile.js?v=102"></script>
-<script src="convenience.js?v=102"></script>
-<script src="pipeline.js?v=102"></script>
-<script src="dsp-pool.js?v=102"></script>
-<script src="firstproc.js?v=102"></script>
-<script src="media-coordinator.js?v=102"></script>
-<script src="studio-ui.js?v=102"></script>
+<script src="models-config.js?v=103"></script>
+<script src="media-demux.js?v=103"></script>
+<script src="exporter.js?v=103"></script>
+<script src="mp4mux.js?v=103"></script>
+<script src="zip.js?v=103"></script>
+<script src="vp9webm.js?v=103"></script>
+<script src="vp-diag.js?v=103"></script>
+<script src="mobile.js?v=103"></script>
+<script src="convenience.js?v=103"></script>
+<script src="pipeline.js?v=103"></script>
+<script src="dsp-pool.js?v=103"></script>
+<script src="firstproc.js?v=103"></script>
+<script src="media-coordinator.js?v=103"></script>
+<script src="studio-ui.js?v=103"></script>
 
-<script src="app.js?v=102"></script>
+<script src="app.js?v=103"></script>
 </body>
 </html>

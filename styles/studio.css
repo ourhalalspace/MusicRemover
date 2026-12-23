@@ -1129,6 +1129,23 @@ dialog.guide::backdrop { background: rgba(28, 24, 19, .54); backdrop-filter: blu
 .err-recovery-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
 .err-recovery-row[hidden] { display: none; }
 .err-recovery-row button { min-height: 44px; }
+.quick-mode-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.quick-mode-pill {
+  min-height: 42px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font-size: .84rem; font-weight: 650;
+  cursor: pointer; transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.quick-mode-pill.is-active {
+  background: var(--accent-soft, rgba(14, 116, 255, .14));
+  border-color: var(--accent); color: var(--accent);
+}
+.pre-trim-box { margin: 0 0 8px; }
+.pre-trim-grid {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px;
+}
+.pre-trim-grid label { display: grid; gap: 4px; font-size: .78rem; font-weight: 600; margin: 0; }
+.pre-trim-grid input { width: 100%; min-width: 0; min-height: 40px; }
+.pre-trim-reset { min-height: 40px; padding: 0 12px; }
 .set-sub-divider { height: 1px; background: var(--line); margin: 2px 0; }
 .set-shortcut-box {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;

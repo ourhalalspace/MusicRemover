@@ -175,6 +175,10 @@ async function run() {
 
     const appSrc = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
     assert(appSrc.includes("errLowRamBtn"), "app.js must wire 1-click Mobile Low-RAM recovery button");
+    assert(appSrc.includes("getPreTrimRange"), "app.js must include pre-process range trim helper");
+    assert(appSrc.includes("syncQuickModePills"), "app.js must wire 1-click quick mode pills");
+    assert(fs.existsSync(path.join(ROOT, "icons/og-preview.png")), "Missing OpenGraph icons/og-preview.png");
+    assert(htmlSrc.includes('property="og:image"'), "index.html must include OpenGraph og:image meta tag");
     const mfSrc = fs.readFileSync(path.join(ROOT, "model-fetcher.js"), "utf8");
     assert(mfSrc.includes("var target = null, got = 0;"), "fetchPart must defer Uint8Array allocation until res.ok");
   });
@@ -187,7 +191,11 @@ async function run() {
       ["Penyimpanan persisten: belum diberikan. Browser bisa menghapus data sementara bila ruang perangkat menipis; ekspor hasil setelah selesai.", "Persistent storage: not granted"],
       ["Pilih file audio/video lokal\n  atau antrean batch langsung dari perangkat; pantau waveform audio; pilih model AI & 1–3 threads di Inspector; lalu ekspor audio atau video 100% client-side.", "Choose a local audio/video file"],
       ["Terpakai 12.4 MB dari 10.0 GB (0%) · Mode sementara (aktifkan persisten agar browser tidak membersihkan cache otomatis).", "Used 12.4 MB of 10.0 GB"],
-      ["Pakai Mode Hemat HP (Spleeter fp16 · 1 Thread)", "Use Mobile Low-RAM Mode"]
+      ["Pakai Mode Hemat HP (Spleeter fp16 · 1 Thread)", "Use Mobile Low-RAM Mode"],
+      ["⚡ Cepat · HP", "Fast · Mobile"],
+      ["✨ Vokal Bersih", "Cleanest Vocals"],
+      ["Potong rentang sebelum proses (hemat waktu & RAM)", "Trim range before processing"],
+      ["Rentang proses aktif: 00:15 – 00:45 (00:30).", "Active process range: 00:15 – 00:45"]
     ];
     for (const [idStr, expectedSub] of samples) {
       const out = i18n.t(idStr, "en");
