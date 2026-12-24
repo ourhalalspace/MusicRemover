@@ -4717,7 +4717,7 @@ function initFlowUi() {
   function runtimeFilesForOffline() {
     var files = ["ort/ort-wasm-simd-threaded.wasm"];
     if (gpuSupport && gpuSupport.state === "ok") {
-      files.push("ort/ort-wasm-simd-threaded.jsep.wasm");
+      files.push("ort/ort-wasm-simd-threaded.asyncify.wasm");
     }
     return files;
   }
@@ -4840,39 +4840,52 @@ function initFlowUi() {
     }
   }
   paintPerModelCacheList = function () {
-    var list = $("perModelCacheList");
-    if (!list) return;
-    list.replaceChildren();
     var busyNow = anyBusy();
-    MODELS.forEach(function (m) {
-      var cached = !!modelCachedMap[m.id];
-      var li = document.createElement("div");
-      li.className = "model-detail-cell";
-      li.style.display = "flex";
-      li.style.justifyContent = "space-between";
-      li.style.alignItems = "center";
-      li.style.gap = "8px";
-      li.style.marginBottom = "6px";
-      var info = document.createElement("div");
-      var title = document.createElement("strong");
-      title.textContent = m.label + " (" + (m.precisionLabel || "FP32") + ")";
-      var meta = document.createElement("div");
-      meta.className = "sub";
-      meta.textContent = (isModelBundled(m) ? "Bundel repo" : "Unduh HF") + " · " + m.bytesLabel + (m.parts.length > 1 ? " (" + m.parts.length + " bagian)" : "") + " · " + (cached ? "Tersimpan di cache" : "Belum dicache");
-      info.appendChild(title);
-      info.appendChild(meta);
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ghost";
-      btn.setAttribute("data-del-model", m.id);
-      btn.textContent = "Hapus cache";
-      btn.disabled = !cached || busyNow;
-      btn.onclick = function () { deleteSingleModelCache(m.id); };
-      li.appendChild(info);
-      li.appendChild(btn);
-      list.appendChild(li);
+    var targets = [$("perModelCacheList"), $("settingsModelCacheList")];
+    targets.forEach(function (list, tIdx) {
+      if (!list) return;
+      list.replaceChildren();
+      var isSettings = tIdx === 1;
+      var shown = 0;
+      MODELS.forEach(function (m) {
+        var cached = !!modelCachedMap[m.id];
+        if (isSettings && !cached) return;
+        shown++;
+        var li = document.createElement("div");
+        li.className = "model-detail-cell";
+        li.style.display = "flex";
+        li.style.justifyContent = "space-between";
+        li.style.alignItems = "center";
+        li.style.gap = "8px";
+        li.style.marginBottom = "6px";
+        var info = document.createElement("div");
+        var title = document.createElement("strong");
+        title.textContent = m.label + " (" + (m.precisionLabel || "FP32") + ")";
+        var meta = document.createElement("div");
+        meta.className = "sub";
+        meta.textContent = (isModelBundled(m) ? "Bundel aplikasi" : "Unduh HuggingFace") + " · " + m.bytesLabel + (m.parts.length > 1 ? " (" + m.parts.length + " bagian)" : "") + (isSettings ? "" : (" · " + (cached ? "Tersimpan di cache" : "Belum dicache")));
+        info.appendChild(title);
+        info.appendChild(meta);
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ghost";
+        btn.setAttribute("data-del-model", m.id);
+        btn.textContent = isSettings ? "Hapus" : "Hapus cache";
+        btn.disabled = !cached || busyNow;
+        btn.onclick = function () { deleteSingleModelCache(m.id); };
+        li.appendChild(info);
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+      if (isSettings && shown === 0) {
+        var empty = document.createElement("p");
+        empty.className = "sub";
+        empty.style.margin = "0";
+        empty.textContent = "Belum ada model tersimpan di perangkat.";
+        list.appendChild(empty);
+      }
     });
-  }
+  };
   if ($("prepRuntimeBtn")) $("prepRuntimeBtn").onclick = prepareRuntimeOffline;
   if ($("bgWarnDismissBtn") && $("bgWarnBanner")) {
     $("bgWarnDismissBtn").onclick = function () { $("bgWarnBanner").hidden = true; };

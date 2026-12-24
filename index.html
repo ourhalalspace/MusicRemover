@@ -6,11 +6,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.hf.co https://cloudflareinsights.com blob:; object-src 'none'; base-uri 'self';">
 <meta name="theme-color" content="#e7eff9">
 <meta name="color-scheme" content="light">
-<script src="theme.js?v=109"></script>
-<script src="i18n.js?v=109"></script>
+<script src="theme.js?v=110"></script>
+<script src="i18n.js?v=110"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png?v=109">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=109">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=110">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=110">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -42,10 +42,10 @@
 }
 </script>
 <link rel="preload" href="fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles/fonts.css?v=109">
-<link rel="stylesheet" href="styles/studio.css?v=109">
-<link rel="stylesheet" href="styles/liquid-glass.css?v=109">
-<script src="coi-bootstrap.js?v=109"></script>
+<link rel="stylesheet" href="styles/fonts.css?v=110">
+<link rel="stylesheet" href="styles/studio.css?v=110">
+<link rel="stylesheet" href="styles/liquid-glass.css?v=110">
+<script src="coi-bootstrap.js?v=110"></script>
 </head>
 <body>
 <a class="skip-link" href="#vocalView">Lewati ke konten</a>
@@ -708,10 +708,11 @@
 <section class="set-group" aria-labelledby="setSimpan">
   <h3 id="setSimpan">3. Penyimpanan</h3>
   <p id="storageInfo" class="sub" role="status">Memeriksa penyimpanan…</p>
-  <div class="set-actions"><button id="storagePersist" type="button" class="ghost">Minta penyimpanan persisten</button><button id="storageClear" type="button" class="ghost">Hapus data model</button></div>
+  <div id="settingsModelCacheList" class="diag-err-list" style="list-style:none;padding:0;margin:8px 0 10px 0"></div>
+  <div class="set-actions"><button id="storagePersist" type="button" class="ghost">Minta penyimpanan persisten</button><button id="storageClear" type="button" class="ghost">Hapus semua model</button></div>
   <div id="clearBox" class="reset-box" hidden>
-    <p role="alert">Model yang sudah diunduh akan dihapus dari perangkat dan diunduh ulang saat dipakai lagi. Riwayat dan pengaturan tidak dihapus.</p>
-    <div class="row"><button id="clearYes" type="button">Ya, hapus</button><button id="clearNo" type="button" class="ghost">Batal</button></div>
+    <p role="alert">Semua model yang tersimpan di perangkat akan dihapus dan diunduh ulang saat dipakai lagi. Riwayat dan pengaturan tidak dihapus.</p>
+    <div class="row"><button id="clearYes" type="button">Ya, hapus semua</button><button id="clearNo" type="button" class="ghost">Batal</button></div>
   </div>
   <p id="storageMsg" class="sub" role="status" aria-live="polite"></p>
 </section>
@@ -858,24 +859,24 @@
 </div>
 </dialog>
 
-<script src="models-config.js?v=109"></script>
-<script src="model-fetcher.js?v=109"></script>
-<script src="storage-opfs.js?v=109"></script>
-<script src="media-demux.js?v=109"></script>
-<script src="exporter.js?v=109"></script>
-<script src="mp4mux.js?v=109"></script>
-<script src="zip.js?v=109"></script>
-<script src="vp9webm.js?v=109"></script>
-<script src="vp-diag.js?v=109"></script>
-<script src="mobile.js?v=109"></script>
-<script src="convenience.js?v=109"></script>
-<script src="pipeline.js?v=109"></script>
-<script src="dsp-pool.js?v=109"></script>
-<script src="firstproc.js?v=109"></script>
-<script src="media-coordinator.js?v=109"></script>
-<script src="studio-ui.js?v=109"></script>
+<script src="models-config.js?v=110"></script>
+<script src="model-fetcher.js?v=110"></script>
+<script src="storage-opfs.js?v=110"></script>
+<script src="media-demux.js?v=110"></script>
+<script src="exporter.js?v=110"></script>
+<script src="mp4mux.js?v=110"></script>
+<script src="zip.js?v=110"></script>
+<script src="vp9webm.js?v=110"></script>
+<script src="vp-diag.js?v=110"></script>
+<script src="mobile.js?v=110"></script>
+<script src="convenience.js?v=110"></script>
+<script src="pipeline.js?v=110"></script>
+<script src="dsp-pool.js?v=110"></script>
+<script src="firstproc.js?v=110"></script>
+<script src="media-coordinator.js?v=110"></script>
+<script src="studio-ui.js?v=110"></script>
 
-<script src="app.js?v=109"></script>
+<script src="app.js?v=110"></script>
 <!-- Cloudflare Web Analytics --><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e95d0dcfb443439890bdfa958b577cdc"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

@@ -683,6 +683,16 @@ check("7. Service-worker precache consistency", () => {
     }
   }
   assert(!sw.includes("fraunces-latin-wght-italic.woff2"), "Unused italic font still in SW precache");
+  for (const bundle of ["ort/ort.wasm.min.js", "ort/ort.webgpu.min.js"]) {
+    const src = read(bundle);
+    const refs = [...new Set(src.match(/ort-wasm-[a-zA-Z0-9._-]+\.mjs/g) || [])];
+    assert(refs.length > 0, `No ort-wasm-*.mjs references found in ${bundle}`);
+    for (const mjs of refs) {
+      assert(fs.existsSync(path.join(ROOT, "ort", mjs)), `Missing ORT runtime file referenced by ${bundle}: ort/${mjs}`);
+      const wasm = mjs.replace(/\.mjs$/, ".wasm");
+      assert(fs.existsSync(path.join(ROOT, "ort", wasm)), `Missing ORT WASM binary referenced by ${bundle}: ort/${wasm}`);
+    }
+  }
 });
 
 // 8. Bundled & split model byte-length and SHA-256 verification

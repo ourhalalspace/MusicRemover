@@ -12,8 +12,8 @@ Music Remover bundles and loads third-party open-source software libraries, vari
   - `ort/ort.webgpu.min.js`
   - `ort/ort-wasm-simd-threaded.mjs`
   - `ort/ort-wasm-simd-threaded.wasm`
-  - `ort/ort-wasm-simd-threaded.jsep.mjs`
-  - `ort/ort-wasm-simd-threaded.jsep.wasm`
+  - `ort/ort-wasm-simd-threaded.asyncify.mjs`
+  - `ort/ort-wasm-simd-threaded.asyncify.wasm`
 - **Copyright:** Copyright (c) Microsoft Corporation. All rights reserved.
 - **Upstream Repository:** `https://github.com/microsoft/onnxruntime` (`v1.31.1`)
 - **License:** MIT License (`SPDX-License-Identifier: MIT`) — see Section 4.1 below.
