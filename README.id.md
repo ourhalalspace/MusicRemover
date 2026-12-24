@@ -14,13 +14,13 @@ Aplikasi web statis **pemisah vokal & musik berbasis AI (PWA)** yang berjalan **
 ## Fitur Utama
 - **Input File Lokal & Batch**: Mendukung `MP4`, `MOV`, `M4A`, `MP3`, `WAV`, `AAC`, dan `FLAC` langsung dari perangkat, serta pemrosesan banyak file (Batch → `ZIP`).
 - **5 Model AI ONNX**: 2 dibundel lokal di `models/` (turunan FP16 agar hemat ukuran & RAM) + 3 diunduh on-demand dari commit SHA Hugging Face immutable dengan verifikasi ukuran byte dan SHA-256 (`model-fetcher.js`).
-- **Engine Inferensi Mandiri**: ONNX Runtime Web `1.31.1` (`ort/`), pool Worker DSP paralel (`dsp-pool.js`, `dsp-worker.js`, `pipeline.js`), fallback otomatis WebGPU → WASM, serta Content Security Policy ketat (`index.html` + `coi-bootstrap.js`).
+- **Engine Inferensi Mandiri**: ONNX Runtime Web `1.22.0` (`ort/`), pool Worker DSP paralel (`dsp-pool.js`, `dsp-worker.js`, `pipeline.js`), fallback otomatis WebGPU → WASM, serta Content Security Policy ketat (`index.html` + `coi-bootstrap.js`).
 - **Ekspor Audio & Video Client-Side**:
   - **WAV**: PCM 16-bit stereo (44,1 kHz bawaan, atau 32 / 22,05 kHz).
   - **MP3**: Enkode offline lewat `lib/lame.min.js` lokal.
   - **AAC / M4A**: Lewat WebCodecs `AudioEncoder` bila didukung browser.
   - **MP4 / MOV**: Mengganti trek audio dengan vokal AAC tanpa encode ulang video asli (`mp4mux.js`), disertai **Normalisasi Volume Vokal** dan **Simpan ke Galeri / Bagikan** (Web Share API).
-- **PWA Siap Offline**: `coi-serviceworker.js` menyediakan isolasi COOP/COEP di GitHub Pages untuk `SharedArrayBuffer` / WASM multi-thread, menyimpan aset aplikasi di `mr-app-109`, dan bobot model di `mr-models-v1`.
+- **PWA Siap Offline**: `coi-serviceworker.js` menyediakan isolasi COOP/COEP di GitHub Pages untuk `SharedArrayBuffer` / WASM multi-thread, menyimpan aset aplikasi di `mr-app-111`, dan bobot model di `mr-models-v1`.
 
 ## Perbandingan 5 Model
 

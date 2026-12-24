@@ -16,7 +16,7 @@ var PRECACHE_STATIC = [
   "fonts/outfit-latin-wght-normal.woff2", "fonts/fraunces-latin-wght-normal.woff2",
   "fonts/jetbrains-mono-latin-wght-normal.woff2",
   "lib/lame.min.js",
-  "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.asyncify.mjs"
+  "ort/ort.wasm.min.js", "ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.mjs", "ort/ort-wasm-simd-threaded.jsep.mjs"
 ];
 var PRECACHE_SCRIPTS = [
   "coi-bootstrap.js", "theme.js", "i18n.js", "vp-diag.js", "media-coordinator.js", "studio-ui.js", "app.js", "styles/fonts.css", "styles/studio.css", "styles/liquid-glass.css",

@@ -1872,7 +1872,7 @@ function paintDiag() {
   var el = $("diag");
   if (!el) return;
   var L = [];
-  L.push("Music Remover 1.1.0 · ONNX Runtime Web 1.31.1");
+  L.push("Music Remover 1.1.0 · ONNX Runtime Web 1.22.0");
   L.push("WebGPU: " + (gpuSupport.state === "ok" ? "tersedia" : (gpuSupport.state === "checking" ? "sedang diperiksa" : "tidak tersedia (" + gpuSupport.reason + ")")) + " · saklar " + (gpuEl.checked ? "nyala" : "mati") + (prepInfo ? " · backend aktif: " + backendLabel(prepInfo) + " · runtime ONNX: " + (prepInfo.ortSource || "?") : " · belum ada sesi aktif"));
   if (gpuSupport.limits && gpuSupport.limits.maxBufferSize) L.push("Batas buffer GPU: " + mb(gpuSupport.limits.maxBufferSize) + " (storage binding " + mb(gpuSupport.limits.maxStorageBufferBindingSize) + ")");
   L.push("Model dipilih: " + currentModel().label);
@@ -1914,7 +1914,7 @@ function paintDiag() {
         version: "1.0.1",
         browser: navigator.userAgent || null,
         device: (navigator.platform || "platform tidak dilaporkan") + " · " + (navigator.hardwareConcurrency || "?") + " logical processor" + (navigator.deviceMemory ? " · RAM ≥ " + navigator.deviceMemory + " GB" : ""),
-        ort: "ONNX Runtime Web 1.31.1" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
+        ort: "ONNX Runtime Web 1.22.0" + (prepInfo && prepInfo.ortSource ? " (" + prepInfo.ortSource + ")" : ""),
         model: currentModel().label,
         backend: prepInfo ? backendLabel(prepInfo) : null,
         reqThreads: String(effectiveThreads(currentModel())),
@@ -4717,7 +4717,7 @@ function initFlowUi() {
   function runtimeFilesForOffline() {
     var files = ["ort/ort-wasm-simd-threaded.wasm"];
     if (gpuSupport && gpuSupport.state === "ok") {
-      files.push("ort/ort-wasm-simd-threaded.asyncify.wasm");
+      files.push("ort/ort-wasm-simd-threaded.jsep.wasm");
     }
     return files;
   }

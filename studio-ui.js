@@ -584,6 +584,21 @@
       lastWaveFile = fileOrBlob;
       lastWaveUsedPcm = false;
 
+      /* Prevent iOS Safari Jetsam OOM: decodeAudioData loads the entire file + full PCM into main-thread RAM.
+         Normal songs/Reels (<40 MB mobile, <100 MB desktop) render waveform; huge movies skip waveform safely. */
+      var maxDecodeBytes = isMobileDevice() ? (40 * 1024 * 1024) : (100 * 1024 * 1024);
+      if (fileOrBlob && fileOrBlob.size > maxDecodeBytes) {
+        waveDecodeToken += 1;
+        wavePeaks = null;
+        if (waveEmpty) {
+          waveEmpty.hidden = false;
+          waveEmpty.textContent = "Berkas besar (" + fmtBytes(fileOrBlob.size) + ") — pratinjau waveform dilewati untuk menjaga RAM perangkat. Pemrosesan & seek tetap aktif.";
+        }
+        syncWavePlayBtn();
+        drawWaveform(0);
+        return;
+      }
+
       var token = ++waveDecodeToken;
       if (waveEmpty) {
         waveEmpty.hidden = false;
