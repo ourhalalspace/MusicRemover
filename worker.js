@@ -8,7 +8,7 @@
    Spleeter memakai STFT yang awalnya kelipatan hop dari sampel 0.
    proxy ORT mati. Thread dibaca dari ort.env.wasm.numThreads setelah sesi. */
 var _wq = ""; try { _wq = new URL(self.location.href).search || ""; } catch (e) {}
-var _qv = _wq || "?v=116";
+var _qv = _wq || "?v=117";
 importScripts("dsp.js" + _qv);
 importScripts("spleeter-stages.js" + _qv);
 /* Runtime ONNX: hanya memakai berkas lokal di ort/ (tanpa fallback CDN eksternal). */

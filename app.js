@@ -4359,13 +4359,6 @@ async function loadVideo(f, options) {
   var loadToken = ++videoLoadToken;
   $("vcard").hidden = false;
   videoUrls.orig = URL.createObjectURL(f);
-  if (/\.(mkv|webm)$/i.test(f.name || "")) {
-    videoInfo = { ok: false, reason: "Video MKV/WebM terdeteksi. Pemisahan & ekspor audio vokal (MP3/M4A) didukung penuh; remux video tanpa encode ulang saat ini khusus kontainer MP4/MOV." };
-    videoInfoPromise = Promise.resolve(videoInfo);
-    showVideoPreview("orig");
-    paintVideo();
-    return;
-  }
   $("vinfo").textContent = "Memeriksa struktur video untuk ekspor tanpa encode ulang…";
   videoInfoPromise = Mp4Mux.analyze(f).then(function (info) {
     if (loadToken !== videoLoadToken || videoFile !== f) return null;
@@ -4394,7 +4387,8 @@ function paintVideo() {
   $("vcard").hidden = false;
   if (videoInfo && videoInfo.ok) {
     var codec = /^(hvc1|hev1|dvh1|dvhe)$/.test(videoInfo.videoCodec) ? "HEVC" : (videoInfo.videoCodec === "vp09" ? "VP9" : "H.264");
-    $("vinfo").textContent = "Video " + codec + ". Trek video asli dipertahankan tanpa encode ulang; hanya audio yang diganti dengan hasil vokal." + (codec === "VP9" ? " VP9 dipertahankan untuk ekspor MP4; preview memakai WebM sementara bila browser mendukungnya. MOV dinonaktifkan." : "");
+    var mkvNote = videoInfo.mkv ? " (dari MKV -> MP4)" : "";
+    $("vinfo").textContent = "Video " + codec + mkvNote + ". Trek video asli dipertahankan tanpa encode ulang; hanya audio yang diganti dengan hasil vokal." + (codec === "VP9" ? " VP9 dipertahankan untuk ekspor MP4; preview memakai WebM sementara bila browser mendukungnya. MOV dinonaktifkan." : "");
   } else {
     $("vinfo").textContent = (videoInfo && videoInfo.reason) || "Video dapat dipratinjau, tetapi belum dapat dianalisis untuk ekspor.";
   }
