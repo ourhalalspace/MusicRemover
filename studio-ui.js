@@ -384,11 +384,38 @@
       wavePlayBtn.classList.toggle("is-playing", isPlaying);
     }
 
+    function parseTrimInputSec(raw) {
+      var s = String(raw == null ? "" : raw).trim().replace(/,/g, ".");
+      if (!s) return 0;
+      if (s.indexOf(":") >= 0) {
+        var parts = s.split(":");
+        if (parts.length === 2) return Math.max(0, (parseFloat(parts[0]) || 0) * 60 + (parseFloat(parts[1]) || 0));
+        if (parts.length === 3) return Math.max(0, (parseFloat(parts[0]) || 0) * 3600 + (parseFloat(parts[1]) || 0) * 60 + (parseFloat(parts[2]) || 0));
+      }
+      var n = parseFloat(s);
+      return (Number.isFinite(n) && n > 0) ? n : 0;
+    }
+
+    function fmtTrimInputSec(sec) {
+      var v = Math.max(0, Math.round((Number(sec) || 0) * 10) / 10);
+      var h = Math.floor(v / 3600);
+      var rem = v - h * 3600;
+      var m = Math.floor(rem / 60);
+      var s = Math.round((rem - m * 60) * 10) / 10;
+      if (s >= 60) { s = 0; m++; }
+      if (m >= 60) { m = 0; h++; }
+      var sInt = Math.floor(s);
+      var sFrac = Math.round((s - sInt) * 10);
+      var sStr = (sInt < 10 ? "0" : "") + sInt + (sFrac > 0 ? "." + sFrac : "");
+      if (h > 0) return h + ":" + (m < 10 ? "0" : "") + m + ":" + sStr;
+      return m + ":" + sStr;
+    }
+
     function getTrimRangeSec(dur) {
       var d = Number(dur) || waveDurationSec || 0;
       if (!(d > 0)) return { start: 0, end: 0, active: false };
-      var sRaw = preTrimStartEl && preTrimStartEl.value !== "" ? Math.max(0, Number(preTrimStartEl.value) || 0) : 0;
-      var eRaw = preTrimEndEl && preTrimEndEl.value !== "" ? Math.max(0, Number(preTrimEndEl.value) || 0) : 0;
+      var sRaw = preTrimStartEl && preTrimStartEl.value !== "" ? parseTrimInputSec(preTrimStartEl.value) : 0;
+      var eRaw = preTrimEndEl && preTrimEndEl.value !== "" ? parseTrimInputSec(preTrimEndEl.value) : 0;
       var start = Math.min(d, sRaw);
       var end = eRaw > start ? Math.min(d, eRaw) : d;
       if (end <= start) { start = 0; end = d; }
@@ -753,7 +780,7 @@
         var info = getTimelineInfo();
         var cur = Math.max(0, info.currentAbs || wavePlayheadSec || 0);
         if (preTrimStartEl) {
-          preTrimStartEl.value = String(Math.round(cur * 10) / 10);
+          preTrimStartEl.value = fmtTrimInputSec(cur);
           preTrimStartEl.dispatchEvent(new Event("input", { bubbles: true }));
         }
       });
@@ -763,7 +790,7 @@
         var info = getTimelineInfo();
         var cur = Math.max(0, info.currentAbs || wavePlayheadSec || 0);
         if (preTrimEndEl && cur > 0) {
-          preTrimEndEl.value = String(Math.round(cur * 10) / 10);
+          preTrimEndEl.value = fmtTrimInputSec(cur);
           preTrimEndEl.dispatchEvent(new Event("input", { bubbles: true }));
         }
       });
@@ -807,7 +834,7 @@
           var trimS = getTrimRangeSec(dur);
           var maxStart = Math.max(0, trimS.end - 0.5);
           var nextStart = Math.max(0, Math.min(maxStart, sec));
-          preTrimStartEl.value = String(Math.round(nextStart * 10) / 10);
+          preTrimStartEl.value = fmtTrimInputSec(nextStart);
           preTrimStartEl.dispatchEvent(new Event("input", { bubbles: true }));
           applySeekAtRatio(nextStart / dur, dur);
           return;
@@ -816,7 +843,7 @@
           var trimE = getTrimRangeSec(dur);
           var minEnd = Math.min(dur, trimE.start + 0.5);
           var nextEnd = Math.max(minEnd, Math.min(dur, sec));
-          preTrimEndEl.value = String(Math.round(nextEnd * 10) / 10);
+          preTrimEndEl.value = fmtTrimInputSec(nextEnd);
           preTrimEndEl.dispatchEvent(new Event("input", { bubbles: true }));
           applySeekAtRatio(nextEnd / dur, dur);
           return;

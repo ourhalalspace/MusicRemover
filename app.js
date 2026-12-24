@@ -279,12 +279,32 @@ function setErr(e) {
     setWarn("Mode Hemat HP aktif (Spleeter fp16 · 1 thread · segmen 1 menit). Tekan Mulai Pisahkan Vokal untuk mencoba lagi.");
   });
 })();
+function parseFlexibleTimeSec(raw) {
+  var s = String(raw == null ? "" : raw).trim().replace(/,/g, ".");
+  if (!s) return 0;
+  if (s.indexOf(":") >= 0) {
+    var parts = s.split(":");
+    if (parts.length === 2) {
+      var m = parseFloat(parts[0]) || 0;
+      var sec = parseFloat(parts[1]) || 0;
+      return Math.max(0, m * 60 + sec);
+    }
+    if (parts.length === 3) {
+      var h = parseFloat(parts[0]) || 0;
+      var m3 = parseFloat(parts[1]) || 0;
+      var s3 = parseFloat(parts[2]) || 0;
+      return Math.max(0, h * 3600 + m3 * 60 + s3);
+    }
+  }
+  var n = parseFloat(s);
+  return (isFinite(n) && n > 0) ? n : 0;
+}
 function getPreTrimRange() {
   var totalSamples = source ? source.samples : 0;
   if (!totalSamples) return { start: 0, end: 0, total: 0, active: false };
   var sEl = $("preTrimStart"), eEl = $("preTrimEnd");
-  var sSec = sEl && sEl.value !== "" ? Math.max(0, Number(sEl.value) || 0) : 0;
-  var eSec = eEl && eEl.value !== "" ? Math.max(0, Number(eEl.value) || 0) : 0;
+  var sSec = sEl && sEl.value !== "" ? parseFlexibleTimeSec(sEl.value) : 0;
+  var eSec = eEl && eEl.value !== "" ? parseFlexibleTimeSec(eEl.value) : 0;
   var start = Math.min(totalSamples, Math.round(sSec * SR));
   var end = eSec > sSec ? Math.min(totalSamples, Math.round(eSec * SR)) : totalSamples;
   if (end <= start) { start = 0; end = totalSamples; }
@@ -3864,8 +3884,8 @@ function saveX() {
 }
 function xSettings() {
   var total = xTotalFrames();
-  var ts = Math.max(0, Math.round((parseFloat(String($("xtrimStart").value).replace(",", ".")) || 0) * SR));
-  var te = Math.max(0, Math.round((parseFloat(String($("xtrimEnd").value).replace(",", ".")) || 0) * SR));
+  var ts = Math.max(0, Math.round(parseFlexibleTimeSec($("xtrimStart").value) * SR));
+  var te = Math.max(0, Math.round(parseFlexibleTimeSec($("xtrimEnd").value) * SR));
   ts = Math.min(ts, Math.max(0, total - 1)); te = Math.min(te, Math.max(0, total - ts - 1));
   var output = Math.max(0, total - ts - te);
   var fadeIn = Math.max(0, Math.round((parseFloat(String($("xfadeIn").value).replace(",", ".")) || 0) * SR));
