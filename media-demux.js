@@ -885,12 +885,43 @@
         var decL, decR, decSr = SR_OUT;
         var winStartSec = pktTimes[p0];
 
+        async function readPacketsCoalesced(startIdx, endIdx) {
+          var MAX_SPAN = 4 * 1024 * 1024;
+          var pkts = new Array(endIdx - startIdx);
+          var ci = startIdx;
+          while (ci < endIdx) {
+            var gStart = pktOffsets[ci];
+            var gEnd = gStart + pktSizes[ci];
+            var cj = ci + 1;
+            while (cj < endIdx) {
+              var off = pktOffsets[cj];
+              var end = off + pktSizes[cj];
+              if (off >= gStart && end - gStart <= MAX_SPAN) {
+                if (end > gEnd) gEnd = end;
+                cj++;
+              } else {
+                break;
+              }
+            }
+            var spanBuf = await readSlice(file, gStart, gEnd);
+            for (var ck = ci; ck < cj; ck++) {
+              var rel = pktOffsets[ck] - gStart;
+              pkts[ck - startIdx] = spanBuf.slice(rel, rel + pktSizes[ck]);
+            }
+            spanBuf = null;
+            ci = cj;
+          }
+          return pkts;
+        }
+
+        var rawPackets = await readPacketsCoalesced(p0, p1);
+
         if (cat === "pcm-le" || cat === "pcm-be" || cat === "pcm-f32") {
           var totalB = 0;
-          for (var pi = p0; pi < p1; pi++) totalB += pktSizes[pi];
+          for (var pi = 0; pi < rawPackets.length; pi++) totalB += rawPackets[pi].length;
           var pcmBuf = new Uint8Array(totalB), po = 0;
-          for (var pj = p0; pj < p1; pj++) {
-            var seg = await readSlice(file, pktOffsets[pj], pktOffsets[pj] + pktSizes[pj]);
+          for (var pj = 0; pj < rawPackets.length; pj++) {
+            var seg = rawPackets[pj];
             pcmBuf.set(seg, po); po += seg.length;
           }
           var pDec = decodePcmBytes(pcmBuf, chosenTrack.channels || 2, chosenTrack.bitDepth || 16, cat === "pcm-f32", cat !== "pcm-be");
@@ -898,8 +929,8 @@
           decL = pRs.l; decR = pRs.r;
         } else if (cat === "aac" || cat === "mp3") {
           var parts = [], tot = 0;
-          for (var ai = p0; ai < p1; ai++) {
-            var rawPkt = await readSlice(file, pktOffsets[ai], pktOffsets[ai] + pktSizes[ai]);
+          for (var ai = 0; ai < rawPackets.length; ai++) {
+            var rawPkt = rawPackets[ai];
             if (cat === "aac") {
               var ah = makeAdtsHeader(aacParams, rawPkt.length);
               parts.push(ah, rawPkt);
@@ -917,10 +948,10 @@
         } else {
           /* Opus / Vorbis / FLAC via WebCodecs AudioDecoder */
           var wcPkts = [];
-          for (var wi = p0; wi < p1; wi++) {
+          for (var wi = 0; wi < rawPackets.length; wi++) {
             wcPkts.push({
-              timeSec: pktTimes[wi],
-              bytes: await readSlice(file, pktOffsets[wi], pktOffsets[wi] + pktSizes[wi])
+              timeSec: pktTimes[p0 + wi],
+              bytes: rawPackets[wi]
             });
           }
           var wc = await decodeWithWebCodecs(cat, chosenTrack, wcPkts);
