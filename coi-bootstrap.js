@@ -1,6 +1,6 @@
 /* Music Remover v1.1.0 — COOP/COEP Service Worker Bootstrap & Safe Update Controller.
  * Extracted from index.html so strict Content-Security-Policy (no 'unsafe-inline' scripts) works cleanly. */
-var ASSET_V = "113";
+var ASSET_V = "114";
 (function () {
   "use strict";
   if (window.top !== window.self) return;

@@ -696,15 +696,45 @@ main.studio-canvas {
   gap: 10px;
   flex-wrap: wrap;
 }
+.lib-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lib-clear-hist-btn {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--err, #c62828);
+  border-color: color-mix(in srgb, var(--err, #c62828) 28%, var(--line));
+}
+.lib-clear-hist-btn[data-confirm="1"] {
+  background: var(--err, #c62828);
+  border-color: var(--err, #c62828);
+  color: #fff;
+}
 .lib-items {
   display: grid;
   gap: 10px;
 }
 .lib-items[data-view="grid"] {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 680px) {
+  .lib-items[data-view="grid"] {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+}
+.lib-items[data-view="list"] {
+  grid-template-columns: 1fr;
+  gap: 8px;
 }
 .lib-card {
   display: grid;
+  align-content: start;
   gap: 8px;
   padding: 13px 14px;
   border-radius: 14px;
@@ -713,12 +743,57 @@ main.studio-canvas {
   min-width: 0;
   transition: border-color .14s ease, box-shadow .14s ease;
 }
+.lib-items[data-view="grid"] .lib-card {
+  padding: 11px 11px;
+  gap: 6px;
+}
+.lib-items[data-view="grid"] .lib-card-title {
+  font-size: .82rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lib-items[data-view="grid"] .lib-card-meta {
+  font-size: .72rem;
+  line-height: 1.38;
+}
+.lib-items[data-view="grid"] .lib-card-top .badge {
+  font-size: .68rem;
+  padding: 2px 7px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lib-items[data-view="list"] .lib-card {
+  padding: 11px 14px;
+  gap: 5px;
+}
 @media (hover: hover) and (pointer: fine) { .lib-card:hover { border-color: var(--line-strong); box-shadow: 0 3px 12px var(--shadow-1); } }
 .lib-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+}
+.lib-card-del {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: .74rem;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.lib-card-del:hover,
+.lib-card-del:focus-visible {
+  color: var(--err, #c62828);
+  border-color: color-mix(in srgb, var(--err, #c62828) 45%, var(--line));
 }
 .lib-card-title {
   font-size: .9rem;

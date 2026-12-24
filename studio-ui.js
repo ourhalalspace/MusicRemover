@@ -911,6 +911,29 @@
       } catch (e) { return []; }
     }
 
+    function deleteHistoryItemAt(idx) {
+      try {
+        var rows = readHistoryItems();
+        if (idx < 0 || idx >= rows.length) return;
+        rows.splice(idx, 1);
+        if (rows.length) root.localStorage.setItem("musicremover-v1-history", JSON.stringify(rows));
+        else root.localStorage.removeItem("musicremover-v1-history");
+      } catch (e) {}
+      if (libCleanMsg) libCleanMsg.textContent = "1 riwayat dihapus.";
+      renderLibrary();
+    }
+
+    function clearAllHistoryItems() {
+      var origYes = $("historyClearYes");
+      if (origYes) {
+        origYes.click();
+      } else {
+        try { root.localStorage.removeItem("musicremover-v1-history"); } catch (e) {}
+      }
+      if (libCleanMsg) libCleanMsg.textContent = "Semua riwayat proses berhasil dihapus.";
+      renderLibrary();
+    }
+
     function collectLibraryEntries() {
       var entries = [];
       var resultRows = doc.querySelectorAll("#list > li.result-list-item");
@@ -956,7 +979,7 @@
         });
       });
 
-      readHistoryItems().forEach(function (h) {
+      readHistoryItems().forEach(function (h, hIdx) {
         var s = (h && h.settings && typeof h.settings === "object") ? h.settings : null;
         var metaParts = [];
         var modelTxt = (s && (s.modelLabel || s.model)) || h.model;
@@ -977,7 +1000,8 @@
           category: "history",
           badge: h.kind ? ("Riwayat · " + h.kind) : (h.ok === "ok" ? "Riwayat · Selesai" : "Riwayat"),
           title: h.name || "Berkas audio",
-          meta: metaParts.join(" · ")
+          meta: metaParts.join(" · "),
+          onDelete: function () { deleteHistoryItemAt(hIdx); }
         });
       });
 
@@ -1006,6 +1030,29 @@
       }
     }
 
+    var libClearHistBtn = $("libClearHistBtn");
+    var libClearHistTimer = 0;
+    function resetLibClearConfirm() {
+      if (libClearHistTimer) { clearTimeout(libClearHistTimer); libClearHistTimer = 0; }
+      if (libClearHistBtn) {
+        libClearHistBtn.removeAttribute("data-confirm");
+        libClearHistBtn.textContent = "Hapus Semua";
+      }
+    }
+    if (libClearHistBtn) {
+      libClearHistBtn.addEventListener("click", function () {
+        if (libClearHistBtn.getAttribute("data-confirm") === "1") {
+          resetLibClearConfirm();
+          clearAllHistoryItems();
+          return;
+        }
+        libClearHistBtn.setAttribute("data-confirm", "1");
+        libClearHistBtn.textContent = "Yakin hapus?";
+        if (libClearHistTimer) clearTimeout(libClearHistTimer);
+        libClearHistTimer = setTimeout(resetLibClearConfirm, 4000);
+      });
+    }
+
     function renderLibrary() {
       if (!libItemsEl) return;
       refreshLibStorage();
@@ -1013,6 +1060,11 @@
       var filtered = libFilter === "all" ? all : all.filter(function (x) { return x.category === libFilter; });
       if (libCountEl) libCountEl.textContent = filtered.length + " item";
       libItemsEl.setAttribute("data-view", libViewMode);
+      if (libClearHistBtn) {
+        var hasHistory = filtered.some(function (x) { return x.category === "history"; });
+        libClearHistBtn.hidden = !hasHistory;
+        if (!hasHistory) resetLibClearConfirm();
+      }
 
       if (!filtered.length) {
         var emptyDiv = doc.createElement("div");
@@ -1031,6 +1083,16 @@
         badge.className = "badge";
         badge.textContent = item.badge;
         top.appendChild(badge);
+        if (item.onDelete) {
+          var delBtn = doc.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "lib-card-del";
+          delBtn.textContent = "×";
+          delBtn.title = "Hapus riwayat ini";
+          delBtn.setAttribute("aria-label", "Hapus riwayat " + item.title);
+          delBtn.addEventListener("click", item.onDelete);
+          top.appendChild(delBtn);
+        }
         card.appendChild(top);
 
         var title = doc.createElement("div");
