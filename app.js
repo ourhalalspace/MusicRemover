@@ -1314,6 +1314,7 @@ async function clearStore() {
     }
   }
   if (typeof revokeAudioUrl === "function") revokeAudioUrl();
+  if (typeof resetXtrimPlayer === "function") resetXtrimPlayer();
   pieces.forEach(function (rec) { rec.blob = null; rec.handle = null; rec.dbKey = null; });
   pieces = [];
   encodedCache = null;
@@ -3924,12 +3925,179 @@ function updateExportUi() {
   $("xgo").disabled = busy || exportBusy || !pieces.length || seg < 0 || xs.outputSamples <= 0;
   if ($("xnormBtn")) $("xnormBtn").disabled = busy || exportBusy || !pieces.length || xs.outputSamples <= 0;
   $("xpreview").disabled = busy || exportBusy || !pieces.length || xs.outputSamples <= 0;
+  if (typeof syncXtrimPlayerUi === "function") syncXtrimPlayerUi(xs);
   $("xstop").disabled = !exportBusy;
   ["xsplit", "xcustom", "xfmt", "xkbps", "xsr", "xvgain", "xtrimStart", "xtrimEnd", "xfadeIn", "xfadeOut", "xname"].forEach(function (id) { $(id).disabled = exportBusy || busy; });
   if (typeof paintAntiClipExport === "function") paintAntiClipExport();
   updateVideoUi();
   updateSourceUi();
   scheduleUiSync();
+}
+
+var xtrimAudioUrl = "", xtrimRecUid = 0, xtrimActiveRec = null, xtrimSeekDragging = false;
+function xTrimBounds(xs) {
+  var s = xs || xSettings();
+  var totalSec = xTotalFrames() / SR;
+  var startSec = s.trimStartSamples / SR;
+  var endSec = Math.max(startSec, totalSec - (s.trimEndSamples / SR));
+  return { totalSec: totalSec, startSec: startSec, endSec: endSec, spanSec: Math.max(0, endSec - startSec), vocalGain: s.vocalGain };
+}
+function resetXtrimPlayer() {
+  var xa = $("xtrimAudio");
+  if (xa) {
+    try { xa.pause(); } catch (e) {}
+    if (xa.getAttribute("src")) {
+      xa.removeAttribute("src");
+      try { xa.load(); } catch (e) {}
+    }
+  }
+  if (xtrimAudioUrl && /^blob:/i.test(xtrimAudioUrl)) {
+    try { URL.revokeObjectURL(xtrimAudioUrl); } catch (e) {}
+  }
+  xtrimAudioUrl = "";
+  xtrimRecUid = 0;
+  xtrimActiveRec = null;
+  if ($("xtrimPlayBtn")) $("xtrimPlayBtn").textContent = "▶ Putar Rentang";
+}
+function paintXtrimPlayLabel() {
+  var xa = $("xtrimAudio"), btn = $("xtrimPlayBtn");
+  if (!btn) return;
+  btn.textContent = (xa && !xa.paused) ? "⏸ Jeda" : "▶ Putar Rentang";
+}
+function syncXtrimPlayerUi(xs) {
+  var btn = $("xtrimPlayBtn"), tailBtn = $("xtrimTailBtn"), seek = $("xtrimSeek"), tm = $("xtrimTime"), xa = $("xtrimAudio");
+  if (!btn || !seek || !tm) return;
+  var b = xTrimBounds(xs);
+  var dis = busy || exportBusy || !pieces.length || !(b.spanSec > 0.05);
+  btn.disabled = dis;
+  if (tailBtn) tailBtn.disabled = dis;
+  seek.disabled = dis;
+  seek.min = String(b.startSec.toFixed(2));
+  seek.max = String(Math.max(b.startSec + 0.1, b.endSec).toFixed(2));
+  if (xa) xa.volume = Math.max(0, Math.min(1, b.vocalGain));
+  if (!xtrimSeekDragging) {
+    var cur = b.startSec;
+    if (xa && xtrimActiveRec && !xa.paused) {
+      cur = Math.max(b.startSec, Math.min(b.endSec, (xtrimActiveRec.startSec || 0) + (xa.currentTime || 0)));
+    } else {
+      var sv = parseFloat(seek.value);
+      if (isFinite(sv) && sv >= b.startSec && sv <= b.endSec) cur = sv;
+    }
+    seek.value = String(cur.toFixed(2));
+    tm.textContent = clock(cur) + " / " + clock(b.endSec);
+  }
+  paintXtrimPlayLabel();
+}
+function findPieceAtSec(absSec) {
+  var acc = 0;
+  for (var i = 0; i < pieces.length; i++) {
+    var rec = pieces[i];
+    var dur = (rec.samples || 0) / SR;
+    if (absSec < acc + dur || i === pieces.length - 1) {
+      return { rec: rec, baseSec: acc, localSec: Math.max(0, Math.min(Math.max(0, dur - 0.05), absSec - acc)) };
+    }
+    acc += dur;
+  }
+  return null;
+}
+async function playXtrimAt(targetAbsSec) {
+  var xa = $("xtrimAudio"), seek = $("xtrimSeek"), tm = $("xtrimTime");
+  if (!xa || !pieces.length || busy || exportBusy) return;
+  var b = xTrimBounds();
+  if (!(b.spanSec > 0.05)) return;
+  var absSec = Math.max(b.startSec, Math.min(Math.max(b.startSec, b.endSec - 0.05), targetAbsSec));
+  var hit = findPieceAtSec(absSec);
+  if (!hit) return;
+  var mainPl = $("player");
+  if (mainPl && !mainPl.paused) { try { mainPl.pause(); } catch (e) {} }
+  xa.volume = Math.max(0, Math.min(1, b.vocalGain));
+  if (xtrimRecUid !== hit.rec.uid || !xa.getAttribute("src")) {
+    var streamUrl = typeof opfsStreamUrlFor === "function" ? opfsStreamUrlFor(hit.rec) : "";
+    if (xtrimAudioUrl && /^blob:/i.test(xtrimAudioUrl)) {
+      try { URL.revokeObjectURL(xtrimAudioUrl); } catch (e) {}
+    }
+    if (streamUrl) {
+      xtrimAudioUrl = streamUrl;
+    } else {
+      var blob = await playableBlob(hit.rec);
+      xtrimAudioUrl = URL.createObjectURL(blob);
+    }
+    xtrimRecUid = hit.rec.uid;
+    xtrimActiveRec = { uid: hit.rec.uid, startSec: hit.baseSec };
+    xa.src = xtrimAudioUrl;
+    xa.load();
+    await new Promise(function (resolve) {
+      if (xa.readyState >= 1) { resolve(); return; }
+      var done = function () { xa.removeEventListener("loadedmetadata", done); xa.removeEventListener("error", done); resolve(); };
+      xa.addEventListener("loadedmetadata", done, { once: true });
+      xa.addEventListener("error", done, { once: true });
+    });
+  } else {
+    xtrimActiveRec = { uid: hit.rec.uid, startSec: hit.baseSec };
+  }
+  try { xa.currentTime = hit.localSec; } catch (e) {}
+  if (seek) seek.value = String(absSec.toFixed(2));
+  if (tm) tm.textContent = clock(absSec) + " / " + clock(b.endSec);
+  try { await xa.play(); }
+  catch (e) {
+    if (!isPlayGestureErr(e)) $("xst").textContent = "Pratinjau rentang gagal diputar: " + ((e && e.message) || e);
+  }
+  paintXtrimPlayLabel();
+}
+if ($("xtrimPlayBtn") && $("xtrimAudio")) {
+  var _xa = $("xtrimAudio");
+  $("xtrimPlayBtn").onclick = function () {
+    if (!_xa.paused) { _xa.pause(); paintXtrimPlayLabel(); return; }
+    var b = xTrimBounds();
+    var sv = $("xtrimSeek") ? parseFloat($("xtrimSeek").value) : b.startSec;
+    var startAt = (isFinite(sv) && sv >= b.startSec && sv < b.endSec - 0.15) ? sv : b.startSec;
+    playXtrimAt(startAt);
+  };
+  if ($("xtrimTailBtn")) {
+    $("xtrimTailBtn").onclick = function () {
+      var b = xTrimBounds();
+      playXtrimAt(Math.max(b.startSec, b.endSec - 5));
+    };
+  }
+  if ($("xtrimSeek")) {
+    $("xtrimSeek").addEventListener("input", function () {
+      xtrimSeekDragging = true;
+      var b = xTrimBounds();
+      var v = Math.max(b.startSec, Math.min(b.endSec, parseFloat($("xtrimSeek").value) || b.startSec));
+      if ($("xtrimTime")) $("xtrimTime").textContent = clock(v) + " / " + clock(b.endSec);
+    });
+    $("xtrimSeek").addEventListener("change", function () {
+      xtrimSeekDragging = false;
+      var b = xTrimBounds();
+      var v = Math.max(b.startSec, Math.min(b.endSec, parseFloat($("xtrimSeek").value) || b.startSec));
+      if (!_xa.paused || xtrimRecUid) playXtrimAt(v);
+    });
+  }
+  _xa.addEventListener("timeupdate", function () {
+    if (!xtrimActiveRec || xtrimSeekDragging) return;
+    var b = xTrimBounds();
+    var abs = (xtrimActiveRec.startSec || 0) + (_xa.currentTime || 0);
+    if (abs >= b.endSec - 0.04) {
+      _xa.pause();
+      if ($("xtrimSeek")) $("xtrimSeek").value = String(b.startSec.toFixed(2));
+      if ($("xtrimTime")) $("xtrimTime").textContent = clock(b.endSec) + " / " + clock(b.endSec);
+      paintXtrimPlayLabel();
+      return;
+    }
+    if ($("xtrimSeek")) $("xtrimSeek").value = String(Math.max(b.startSec, Math.min(b.endSec, abs)).toFixed(2));
+    if ($("xtrimTime")) $("xtrimTime").textContent = clock(Math.max(b.startSec, abs)) + " / " + clock(b.endSec);
+  });
+  _xa.addEventListener("pause", paintXtrimPlayLabel);
+  _xa.addEventListener("play", paintXtrimPlayLabel);
+  _xa.addEventListener("ended", function () {
+    var b = xTrimBounds();
+    var nextSec = xtrimActiveRec ? (xtrimActiveRec.startSec + (_xa.duration || 0) + 0.05) : b.endSec;
+    if (nextSec < b.endSec - 0.1 && pieces.length > 1) {
+      playXtrimAt(nextSec);
+    } else {
+      paintXtrimPlayLabel();
+    }
+  });
 }
 
 if ($("xnormBtn")) {

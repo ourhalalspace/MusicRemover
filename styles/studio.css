@@ -1526,5 +1526,36 @@ select, select option {
 .selected-file-name {
   overflow-wrap: anywhere;
 }
+.xtrim-player {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.xtrim-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xtrim-player-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.xtrim-player-btns button {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: .78rem;
+}
+#xtrimSeek {
+  width: 100%;
+  margin: 0;
+}
 
 }
