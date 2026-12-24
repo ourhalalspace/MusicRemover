@@ -132,7 +132,7 @@ var compatPreviewFile = null, compatPreviewDuration = 0;
 var videoPreviewToken = 0, videoLoadToken = 0, videoPreviewCompatUrl = "", videoPreviewAudioUrl = "";
 var remoteLowerPreviewToken = 0, remoteVocalPreviewUrl = "", vcmpMode = "res";
 var runIdCounter = 0;
-var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], pieceDiag = [], lastPeakEst = 0, lastGpuFailed = false;
+var hardCancelTimer = 0, hardCancelTarget = null, resumeInfo = null, activeSink = null, runLog = [], pieceDiag = [], lastPeakEst = 0, lastGpuFailed = false, runWasBackgrounded = false;
 function cancelWatchdogMs(model, backend, pendingOp) {
   if (pendingOp === "inited" || pendingOp === "loaded" || pendingOp === "warmed") return 6000;
   var base = 10000;
@@ -811,6 +811,7 @@ function setupGpuSwitch() {
     if (document.hidden) {
       if (anyBusy()) {
         bgDuringProcess = true;
+        if (busy) runWasBackgrounded = true;
         var actBackend = (prepInfo && prepInfo.backend) || (effectiveGpuFlag(currentModel()) === "1" ? "webgpu" : "wasm");
         var bgMsg = window.VPMobile && typeof window.VPMobile.backgroundWarningText === "function"
           ? window.VPMobile.backgroundWarningText(actBackend, IS_MOBILE)
@@ -3463,7 +3464,7 @@ async function runGo(resume, _autoRetry) {
   }
   runStartedAt = performance.now();
   var runId = ++runIdCounter;
-  setBusy(true); setErr(null); stopFlag = false;
+  setBusy(true); setErr(null); stopFlag = false; runWasBackgrounded = false;
   modelUsed = model.id;
   var runBackend = prepInfo ? backendLabel(prepInfo) : "WASM";
   var pipeOn = spPipeEl.checked && model.kind === "spleeter" && !!prepInfo && prepInfo.backend === "webgpu";
@@ -3633,19 +3634,31 @@ async function runGo(resume, _autoRetry) {
     lastGpuFailed = gpuFailed;
     killWorker();
     if (gpuFailed) {
-      gpuEl.checked = false; saveProcessSettings(); paintGpu();
-      if (!stopFlag && !batchStop && !batchBusy && !_autoRetry) {
-        if (pieces.length > 0) {
-          resumeInfo = { name: source.name, samples: source.samples, model: model.id, threads: threadEl.value, piece: PIECE, next: pieces.length };
-        }
+      if (runWasBackgrounded) {
+        /* Tab berpindah ke aplikasi lain / layar terkunci: jangan matikan WebGPU.
+           Cukup bersihkan Worker agar tombol Lanjutkan tetap meneruskan memakai WebGPU. */
         setErr(null);
-        appendWarn("WebGPU terputus di tengah proses; otomatis melanjutkan dengan WASM agar hasil tetap selesai.");
-        setStatus("WebGPU terputus; otomatis beralih ke WASM dan melanjutkan proses…");
-        if (hardCancelTimer) { clearTimeout(hardCancelTimer); hardCancelTimer = 0; hardCancelTarget = null; }
-        setBusy(false);
-        return runGo(pieces.length > 0, true);
+        if (pieces.length > 0) {
+          setStatus("Proses terputus saat pindah aplikasi. Bagian 1–" + pieces.length + " tersimpan; tekan 'Lanjutkan dari bagian terakhir' untuk meneruskan tetap dengan WebGPU.");
+        } else {
+          setStatus("Proses terputus saat pindah aplikasi. WebGPU tetap aktif — tekan 'Mulai Pisahkan Vokal' untuk mengulang (tip: pilih ukuran bagian 1–2 menit agar bisa dilanjutkan jika terputus).");
+        }
+        appendWarn("Sesi WebGPU dijeda oleh sistem saat pindah aplikasi, jadi WebGPU tidak dimatikan. Tekan Lanjutkan atau Mulai lagi saat halaman di layar depan.");
+      } else {
+        gpuEl.checked = false; saveProcessSettings(); paintGpu();
+        if (!stopFlag && !batchStop && !batchBusy && !_autoRetry) {
+          if (pieces.length > 0) {
+            resumeInfo = { name: source.name, samples: source.samples, model: model.id, threads: threadEl.value, piece: PIECE, next: pieces.length };
+          }
+          setErr(null);
+          appendWarn("WebGPU terputus di tengah proses; otomatis melanjutkan dengan WASM agar hasil tetap selesai.");
+          setStatus("WebGPU terputus; otomatis beralih ke WASM dan melanjutkan proses…");
+          if (hardCancelTimer) { clearTimeout(hardCancelTimer); hardCancelTimer = 0; hardCancelTarget = null; }
+          setBusy(false);
+          return runGo(pieces.length > 0, true);
+        }
+        appendWarn("WebGPU gagal saat inferensi, jadi saklar dimatikan otomatis. Tekan Lanjutkan atau Proses lagi untuk memakai WASM.");
       }
-      appendWarn("WebGPU gagal saat inferensi, jadi saklar dimatikan otomatis. Tekan Lanjutkan atau Proses lagi untuk memakai WASM.");
     }
   }
   await abortSink(activeSink);
@@ -4963,7 +4976,13 @@ function initFlowUi() {
   function openSettings() {
     $("resetBox").hidden = true; $("resetMsg").textContent = "";
     $("clearBox").hidden = true; $("storageMsg").textContent = "";
-    paintStorage();
+    if (anyBusy()) {
+      $("storageInfo").textContent = "Proses pemisahan sedang berjalan. Status penyimpanan & hapus cache aktif kembali setelah proses selesai.";
+      $("storagePersist").disabled = true;
+      $("storageClear").disabled = true;
+    } else {
+      paintStorage();
+    }
     document.body.classList.add("dlg-open");
     if (typeof settings.showModal === "function") { try { settings.showModal(); } catch (e) { settings.setAttribute("open", ""); } }
     else settings.setAttribute("open", "");
