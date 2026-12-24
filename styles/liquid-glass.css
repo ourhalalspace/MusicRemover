@@ -676,7 +676,10 @@ button.nav-tab.is-active {
   .studio-main,
   .vocal-workspace,
   .vocal-stage-col,
-  .card,
+  .card {
+    min-width: 0;
+    max-width: 100%;
+  }
   .selected-file-name,
   #waveTitle,
   .video-meta,
@@ -685,6 +688,14 @@ button.nav-tab.is-active {
     max-width: 100%;
     overflow-wrap: anywhere;
     word-break: break-word;
+  }
+  .panel-kicker,
+  .badge,
+  .pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+    word-break: normal;
+    overflow-wrap: normal;
   }
 
   .studio-topbar {

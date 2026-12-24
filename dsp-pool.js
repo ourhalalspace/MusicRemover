@@ -96,12 +96,19 @@
       var waits = {};
       var dead = false;
 
+      var callTimeoutMs = typeof opt.callTimeoutMs === "number" && opt.callTimeoutMs > 0 ? opt.callTimeoutMs : 25000;
+
+      function clearWaitTimer(h) {
+        if (h && h.timer) { clearTimeout(h.timer); h.timer = null; }
+      }
+
       function pendingKeys() { return Object.keys(waits); }
       function failAll(err) {
         var keys = pendingKeys();
         for (var i = 0; i < keys.length; i++) {
           var k = keys[i], h = waits[k];
           delete waits[k];
+          clearWaitTimer(h);
           if (h) h.reject(err);
         }
         return keys.length;
@@ -114,6 +121,7 @@
         var h = waits[m.id];
         if (!h) return;
         delete waits[m.id];
+        clearWaitTimer(h);
         if (m.op === "error") {
           var e = new Error(m.message || ("Worker DSP " + role + " gagal"));
           e.dsp = true;
@@ -160,11 +168,26 @@
             }
             var id = ++rpcSeq;
             msg.id = id;
-            waits[id] = { resolve: resolve, reject: reject, op: msg.op };
+            var entry = { resolve: resolve, reject: reject, op: msg.op, timer: null };
+            if (msg.op !== "ping" && callTimeoutMs > 0) {
+              entry.timer = setTimeout(function () {
+                if (!waits[id]) return;
+                delete waits[id];
+                entry.timer = null;
+                var te = new Error("Worker DSP " + role + " tidak merespons >" + Math.round(callTimeoutMs / 1000) + " detik (" + msg.op + ").");
+                te.dsp = true;
+                te.dspTimeout = true;
+                te.role = role;
+                reject(te);
+                onWorkerFailure(gen, "worker-" + role + "-rpc-timeout", te);
+              }, callTimeoutMs);
+            }
+            waits[id] = entry;
             try {
               w.postMessage(msg, xfer || []);
             } catch (pe) {
               delete waits[id];
+              clearWaitTimer(entry);
               var ep = pe instanceof Error ? pe : new Error(String(pe));
               ep.dsp = true;
               reject(ep);

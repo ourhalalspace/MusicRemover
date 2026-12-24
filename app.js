@@ -1301,6 +1301,18 @@ function fallbackDbRequest(mode, action, key, value) {
 }
 async function clearStore() {
   resumeInfo = null;
+  uvrLastChunk = null;
+  if (typeof abSwitchToken !== "undefined") abSwitchToken++;
+  if (typeof clearAbVocalFallback === "function") clearAbVocalFallback();
+  var pl = $("player");
+  if (pl) {
+    try { pl.pause(); } catch (e) {}
+    if (pl.getAttribute("src")) {
+      pl.removeAttribute("src");
+      try { pl.load(); } catch (e) {}
+    }
+  }
+  if (typeof revokeAudioUrl === "function") revokeAudioUrl();
   pieces.forEach(function (rec) { rec.blob = null; rec.handle = null; rec.dbKey = null; });
   pieces = [];
   encodedCache = null;
@@ -3357,7 +3369,7 @@ async function runUvrPiecePipelined(o) {
           var abs1 = Math.min(segAbs + cfg.GEN, o.start + o.len);
           var sliceFrom = abs0 - segAbs;
           var sliceLen = Math.max(0, abs1 - abs0);
-          var keepFloat = !!(o.runId && inf.chunkIdx === i1);
+          var keepFloat = !!(o.runId && inf.chunkIdx === i1 && o.p < o.nPiece - 1);
           return B.call({
             op: "mdxIstft", cfg: cfg, spec: inf.spec,
             packI16: !keepFloat && sliceLen > 0, keepFloat: keepFloat,
@@ -3502,18 +3514,22 @@ async function runGo(resume, _autoRetry) {
         try {
           pipeRes = await runUvrPiecePipelined({ p: p, nPiece: nPiece, start: start, len: len, total: total, model: model, sink: sink, times: times, runId: runId });
         } catch (uvrErr) {
-          if (uvrErr && uvrErr.gpuTimeout && !stopFlag && !batchStop) {
+          if (uvrErr && (uvrErr.gpuTimeout || uvrErr.dspTimeout) && !stopFlag && !batchStop) {
             /* Auto-fallback mulus tanpa kehilangan bagian yang sudah selesai: reset sink bagian ini, matikan pipeline UVR, dan lanjutkan di jalur stabil. */
             if (piecePeakSnap) peakStats = { peak: piecePeakSnap.peak, clipped: piecePeakSnap.clipped, samples: piecePeakSnap.samples };
             try { await abortSink(sink); } catch (eAb) {}
             uvrPipeOn = false;
-            disposeDspPool("gpu-timeout-fallback");
-            appendWarn("WebGPU sempat macet; otomatis dilanjutkan dari bagian " + (p + 1) + " dengan jalur stabil tanpa mengulang dari awal.");
-            setStatus("Memulihkan sesi model untuk bagian " + (p + 1) + "…");
-            await prepareModel({ allowWhileBusy: true, keepBusy: true });
+            disposeDspPool(uvrErr.dspTimeout ? "dsp-timeout-fallback" : "gpu-timeout-fallback");
+            appendWarn(uvrErr.dspTimeout
+              ? ("Worker DSP sempat macet; otomatis dilanjutkan dari bagian " + (p + 1) + " dengan jalur stabil tanpa mengulang dari awal.")
+              : ("WebGPU sempat macet; otomatis dilanjutkan dari bagian " + (p + 1) + " dengan jalur stabil tanpa mengulang dari awal."));
+            if (uvrErr.gpuTimeout || !worker || !loadedKey) {
+              setStatus("Memulihkan sesi model untuk bagian " + (p + 1) + "…");
+              await prepareModel({ allowWhileBusy: true, keepBusy: true });
+            }
             if (stopFlag || batchStop) { finished = false; pipeRes = "stop"; }
             else if (!worker || !loadedKey) {
-              throw new Error("Sesi model tidak berhasil dipulihkan setelah timeout WebGPU.");
+              throw new Error("Sesi model tidak berhasil dipulihkan setelah timeout pipeline UVR.");
             } else {
               sink = await beginPiece(p + 1, len);
               activeSink = sink;
@@ -3566,6 +3582,8 @@ async function runGo(resume, _autoRetry) {
         await abortSink(sink);
         break;
       }
+      setStatus("Menyimpan hasil vokal bagian " + (p + 1) + "/" + nPiece + "…");
+      setBar((p + 0.99) / nPiece);
       var tFinish = performance.now();
       times.wall = tFinish - tPiece;
       var rec = {
@@ -3664,6 +3682,7 @@ async function runGo(resume, _autoRetry) {
   $("processTime").textContent = "Waktu pemrosesan vokal " + (source.name || "audio") + ": " + elapsedLabel(elapsedMs) + " · " + runBackend
     + (completed ? " · selesai" : (stopFlag || batchStop ? " · dihentikan" : " · tidak selesai"))
     + (runBd.wall > 0 ? ". Rincian: " + bdText(runBd) + "." : "");
+  uvrLastChunk = null;
   setBusy(false);
   renderList();
   if (!batchBusy) scheduleDspPoolIdleDispose();
